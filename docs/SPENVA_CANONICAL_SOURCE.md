@@ -1,6 +1,6 @@
 # Status dan keputusan canonical
 
-**Versi sumber: 0.3.6+21**
+**Versi sumber: 0.3.7+22**
 
 ## Sumber dan identitas
 
@@ -29,3 +29,7 @@ Interface domain menentukan kontrak, application mengatur operasi, data menangan
 ## Status verifikasi
 
 Hasil runtime saat ini dan tautan build hanya pada [VALIDATION](playstore/VALIDATION.md). Detail per file: [audit](FULL_REPOSITORY_AUDIT.md). Riwayat: [arsip](history/README.md). Persyaratan yang perlu pemilik/perangkat tetap pada [LAUNCH](playstore/LAUNCH.md). Kesiapan source/build tidak sama dengan publikasi Play selesai.
+
+## Hak akses khusus
+
+Registry hadiah dan diskon pada DO QUOTA terisolasi; admin berdasarkan email otoritatif terverifikasi dan binding Google subject, hadiah memakai kuota paket normal, diskon developer-determined offer Google Play. Paid entitlement didahulukan. Aktivasi live dan pembelian nyata harus diverifikasi terpisah; personal AI tetap nonaktif. Tidak ada perubahan SQLite atau signing.

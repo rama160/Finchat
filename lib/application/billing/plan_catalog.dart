@@ -27,6 +27,8 @@ class VerifiedEntitlement {
   final String status, basePlan;
   final DateTime? startsAt;
   bool get active => tier != SubscriptionTier.free && expiresAt.isAfter(DateTime.now());
+  bool get complimentary => status == 'COMPLIMENTARY';
+  bool get permanentGift => complimentary && expiresAt.year == 9999;
   static VerifiedEntitlement? fromServer(Map<String, dynamic> json, String expectedAccountId) {
     if (json['active'] != true || json['accountId'] != expectedAccountId) return null;
     final tier = SubscriptionTier.values.where((t) => t.name == json['tier'] && t != SubscriptionTier.free).firstOrNull;

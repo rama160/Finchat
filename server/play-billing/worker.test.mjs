@@ -216,3 +216,78 @@ test('Alpha grant is isolated from another Google subject',async()=> {
   assert.equal(state.testingAccess.enabled,false);
   assert.equal(state.limits.voice,10);
 });
+
+function isolatedPromotionQuota() {
+  const objects=new Map();
+  return {idFromName:x=>x,get:id=>{
+    if(!objects.has(id)) {
+      const values=new Map();
+      const state={storage:{get:async k=>structuredClone(values.get(k)),put:async(k,v)=>values.set(k,structuredClone(v)),delete:async k=>values.delete(k),
+        list:async({prefix='',limit=1000,startAfter}={})=>new Map([...values].filter(([k])=>k.startsWith(prefix)&&(!startAfter||k>startAfter)).sort(([a],[b])=>a<b?-1:a>b?1:0).slice(0,limit)),setAlarm:async()=>{}},blockConcurrencyWhile:fn=>fn()};
+      objects.set(id,new Quota(state));
+    }
+    return {fetch:(url,opts)=>objects.get(id).fetch(new Request(url,opts))};
+  }};
+}
+const giftEmail='recipient@gmail.com';
+const giftBody={action:'save',kind:'gift',email:giftEmail,tier:'pro',startMode:'first',durationDays:30,reason:'QA'};
+const adminPromotion=(body,auth='admin-secret')=>new Request('https://test/v1/admin/promotions',{method:'POST',headers:{Authorization:'Bearer '+auth},body:JSON.stringify(body)});
+async function promotionRequest(path,body={},claims={}) {
+  const r=await request(path,body,{email:giftEmail,email_verified:true,...claims});
+  r.headers.delete('X-Play-Purchase-Token');return r;
+}
+test('admin-only gift by verified email, first-use activation, subject binding, quota and revocation',async()=>{
+  const options={...env,QUOTA:isolatedPromotionQuota(),ADMIN_TOKEN:'admin-secret'},net=network();
+  assert.equal((await handle(adminPromotion(giftBody,'wrong'),options,net)).status,401);
+  assert.equal((await handle(adminPromotion({...giftBody,tier:'free'}),options,net)).status,400);
+  assert.equal((await handle(adminPromotion(giftBody),options,net)).status,200);
+  const state=async claims=>(await (await handle(await promotionRequest('/v1/quota/state',{},claims),options,net)).json());
+  assert.equal((await state({email_verified:false})).plan_id,'free');
+  assert.equal((await state({email:'other@gmail.com'})).plan_id,'free');
+  const first=await state({});
+  assert.equal(first.entitlement.status,'COMPLIMENTARY');assert.equal(first.plan_id,'pro');assert.equal(first.limits.voice,500);
+  assert.equal(first.entitlement.accountId,account);
+  assert.equal((await state({sub:'different-subject'})).plan_id,'free');
+  const res=await handle(await promotionRequest('/v1/quota/reserve',{resource:'voice',operationId:'gift_operation'}),options,net);
+  assert.equal(res.status,200);assert.equal((await state({})).used.voice,1);
+  assert.equal((await handle(await promotionRequest('/v1/ai/chat',{messages:[{role:'user',text:'private'}]}),options,net)).status,503);
+  await handle(adminPromotion({action:'revoke',kind:'gift',email:giftEmail}),options,net);
+  assert.equal((await state({})).plan_id,'free');assert.equal((await state({})).used.voice,1);
+});
+test('discount eligibility only for chosen verified account, not a free entitlement',async()=>{
+  const options={...env,QUOTA:isolatedPromotionQuota(),ADMIN_TOKEN:'admin-secret'},net=network();
+  const body={action:'save',kind:'discount',email:giftEmail,productId:'finchat_plus_monthly',offerId:'promo-50',startMode:'now',durationDays:14,reason:''};
+  assert.equal((await handle(adminPromotion({...body,durationDays:null}),options,net)).status,400);
+  assert.equal((await handle(adminPromotion(body),options,net)).status,200);
+  const state=async claims=>(await (await handle(await promotionRequest('/v1/quota/state',{},claims),options,net)).json());
+  const chosen=await state({});assert.equal(chosen.discountOffer.offerId,'promo-50');assert.equal(chosen.entitlement,null);
+  assert.equal((await state({sub:'other'})).discountOffer,null);
+  await handle(adminPromotion({action:'revoke',kind:'discount',email:giftEmail}),options,net);
+  assert.equal((await state({})).discountOffer,null);
+});
+test('verified paid plan takes precedence over gift and survives gift revocation',async()=>{
+  const options={...env,QUOTA:isolatedPromotionQuota(),ADMIN_TOKEN:'admin-secret'},net=network();
+  await handle(adminPromotion({...giftBody,tier:'unlimited',durationDays:null}),options,net);
+  await handle(await request('/v1/purchases/verify',{purchaseToken:'valid-token'}),options,net);
+  const state=async()=>await (await handle(await promotionRequest('/v1/quota/state'),options,net)).json();
+  assert.equal((await state()).entitlement.status,'ACTIVE');assert.equal((await state()).plan_id,'pro');
+  await handle(adminPromotion({action:'revoke',kind:'gift',email:giftEmail}),options,net);
+  assert.equal((await state()).entitlement.status,'ACTIVE');
+});
+test('scheduled grant waits; deleting account removes bound gift',async()=>{
+  const options={...env,QUOTA:isolatedPromotionQuota(),ADMIN_TOKEN:'admin-secret'},net=network();
+  await handle(adminPromotion({...giftBody,startMode:'scheduled',startsAt:new Date(Date.now()+86400000).toISOString()}),options,net);
+  const state=async()=>await (await handle(await promotionRequest('/v1/quota/state'),options,net)).json();
+  assert.equal((await state()).entitlement,null);
+  await handle(adminPromotion({...giftBody,startMode:'now',durationDays:null}),options,net);
+  assert.equal((await state()).entitlement.permanent,true);
+  const feedback={list:async()=>({keys:[],list_complete:true}),delete:async()=>{}};
+  assert.equal((await handle(await promotionRequest('/v1/delete-self'),{...options,FEEDBACK:feedback},net)).status,200);
+  assert.equal((await state()).entitlement,null);
+  assert.deepEqual((await (await handle(adminPromotion({action:'list'}),options,net)).json()).records,[]);
+});
+test('admin shell contains no data or token and has CSP',async()=>{
+ const response=await handle(new Request('https://test/admin/promotions'),{ADMIN_TOKEN:'secret-admin-value'},network());
+ assert.equal(response.status,200);assert.match(response.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
+ assert.ok(!(await response.text()).includes('secret-admin-value'));
+});

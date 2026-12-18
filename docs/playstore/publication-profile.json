@@ -8,7 +8,7 @@
   "app_signing_oauth_verified": false,
   "data_safety_reviewed": false,
   "store_screenshots_reviewed": false,
-  "closed_test_completed_if_required": false,
+  "closed_test_completed_if_required": true,
   "play_products_verified": false,
   "paid_ai_confirmed": false,
   "billing_server_verified": false,

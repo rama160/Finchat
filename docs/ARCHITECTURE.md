@@ -1,6 +1,6 @@
 # Arsitektur implementasi
 
-**Versi sumber: 0.3.6+21**
+**Versi sumber: 0.3.7+22**
 
 | Lapisan | Tanggung jawab | Sumber penting |
 |---|---|---|
@@ -30,3 +30,7 @@ Play quota ledger di server di luar backup: logout/reinstall/restore tidak meres
 Android/Linux folder dibuat oleh CI saat tidak ada; configure_android_ci.py mengatur signing/perizinan/branding/R8. configure_play.py menambahkan target API36/cleartext/broad-permission policy secara idempotent. Pubspec version, package catalog JSON, default category map dan privacy text masing-masing punya satu otoritas. File generated dan manifest inventory diperiksa oleh check_repository.py. Flutter dipin 3.47.7; pubspec.lock hasil teruji disimpan untuk dependency reproducibility.
 
 Dokumentasi current tidak memuat preamble release lama. Riwayat tersedia pada Git commit melalui [indeks](history/README.md). Bukti executable hanya [VALIDATION](playstore/VALIDATION.md).
+
+## Promosi akun
+
+Server-only promotion registry pada DO QUOTA dengan nama terpisah; identity JWT Google memberi subject hash dan email otoritatif terverifikasi. Hadiah memakai entitlement/meter existing tanpa pembayaran. Offer eligibility diperiksa sebelum checkout ProductDetails Play. Admin token tidak dimasukkan ke APK. Akses berbayar didahulukan, grant tidak mengubah data lokal atau signing. AI flags tetap.

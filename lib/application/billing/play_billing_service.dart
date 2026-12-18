@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import '../../core/release/play_release_config.dart';
 import '../../core/errors/input_failure_message.dart';
 import '../auth/google_sign_in_coordinator.dart';
@@ -51,7 +53,57 @@ class PlayBillingService extends ChangeNotifier {
     } catch (_) { message = 'Paket belum dapat dimuat. Coba lagi nanti.'; }
     notifyListeners();
   }
-  ProductDetails? product(String id) => products.where((p) => p.id == id).firstOrNull;
+  // Select the exact Play base plan or authorized offer, not the first matching SKU.
+  static SubscriptionOfferDetailsWrapper? selectedOffer(ProductDetails product) {
+    if (product is! GooglePlayProductDetails) return null;
+    final entries = product.productDetails.subscriptionOfferDetails;
+    final index = product.subscriptionIndex;
+    if (entries == null || index == null || index < 0 || index >= entries.length) return null;
+    return entries[index];
+  }
+
+  static String? _offerId(SubscriptionOfferDetailsWrapper details) {
+    final id = details.offerId;
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  ProductDetails? product(String id, {String? offerId}) {
+    final cycle = id.endsWith('_yearly') ? 'yearly' : 'monthly';
+    return products.where((p) {
+      final details = selectedOffer(p);
+      return p.id == id && details != null &&
+          details.basePlanId == cycle && _offerId(details) == offerId &&
+          details.offerIdToken.isNotEmpty;
+    }).firstOrNull;
+  }
+
+  static String? allowedOffer(Map<String, dynamic>? state, String productId) {
+    final value = state?['discountOffer'];
+    if (value is! Map<String, dynamic> || value['productId'] != productId) return null;
+    final expires = DateTime.tryParse(value['expiresAt']?.toString() ?? '');
+    final id = value['offerId'];
+    return id is String && id.isNotEmpty && expires != null &&
+        expires.isAfter(DateTime.now()) ? id : null;
+  }
+
+  static String offerTerms(ProductDetails product) {
+    final phases = selectedOffer(product)?.pricingPhases;
+    if (phases == null || phases.isEmpty) return '';
+    String period(String iso) {
+      final match = RegExp(r'^P(\d+)([DWMY])$').firstMatch(iso);
+      if (match == null) return iso;
+      final unit = switch (match.group(2)) {
+        'D' => 'hari', 'W' => 'minggu', 'M' => 'bulan', _ => 'tahun',
+      };
+      return '${match.group(1)} $unit';
+    }
+    return phases.asMap().entries.map((entry) {
+      final p = entry.value;
+      final label = '${p.formattedPrice} / ${period(p.billingPeriod)}';
+      if (entry.key == phases.length - 1) return 'Selanjutnya: $label, diperpanjang otomatis sampai dibatalkan.';
+      return '$label selama ${p.billingCycleCount > 0 ? p.billingCycleCount : 1} periode.';
+    }).join('\n');
+  }
 
   Future<Map<String, String>> _headers({bool backgroundOnly = false}) async {
     final token = backgroundOnly ? GoogleSignInCoordinator.instance.cachedIdToken : await GoogleSignInCoordinator.instance.currentIdToken();
@@ -61,6 +113,9 @@ class PlayBillingService extends ChangeNotifier {
   Future<String> accountId({bool backgroundOnly = false}) async {
     final token = backgroundOnly ? GoogleSignInCoordinator.instance.cachedIdToken : await GoogleSignInCoordinator.instance.currentIdToken();
     if (token == null) throw StateError('Masuk dengan Google sebelum berlangganan.');
+    return _accountFromToken(token);
+  }
+  static String _accountFromToken(String token) {
     final claims = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(token.split('.')[1])))) as Map<String, dynamic>;
     final subject = claims['sub'];
     if (subject is! String || subject.isEmpty) throw StateError('Sesi Google belum tersedia.');
@@ -71,9 +126,7 @@ class PlayBillingService extends ChangeNotifier {
   Future<VerifiedEntitlement?> verifySavedPurchase() async {
     entitlement = null;
     if (!PlayReleaseConfig.billingConfigured) return null;
-    _token ??= await storage.read(key: _tokenKey);
-    if (_token == null) return null;
-    try { entitlement = await _verify(_token!); } catch (_) { entitlement = null; }
+    try { await quotaRequest('state'); } catch (_) { entitlement = null; }
     return entitlement;
   }
   Future<VerifiedEntitlement?> _verify(String token) async {
@@ -86,8 +139,9 @@ class PlayBillingService extends ChangeNotifier {
     final generation = _purchaseGeneration;
     if (!PlayReleaseConfig.billingConfigured) throw const UserFacingException('Layanan kuota belum diaktifkan. Pencatatan teks tetap tersedia.');
     final token = await purchaseToken;
+    final authHeaders = await _headers(backgroundOnly: backgroundOnly);
     final response = await client.post(Uri.parse('${PlayReleaseConfig.backend}/v1/quota/$action'),
-      headers: {...await _headers(backgroundOnly: backgroundOnly), if (token != null) 'X-Play-Purchase-Token': token},
+      headers: {...authHeaders, if (token != null) 'X-Play-Purchase-Token': token},
       body: jsonEncode({if (resource != null) 'resource': resource, if (operationId != null) 'operationId': operationId, if (success != null) 'success': success, if (event != null) 'event': event, if (count != null) 'count': count})).timeout(const Duration(seconds: 20));
     if (response.statusCode == 429) throw UserFacingException('Kuota ${resource == 'ocr' ? 'Scan' : resource == 'voice' ? 'Voice' : resource == 'pdf' ? 'PDF' : 'fitur'} bulan ini telah digunakan. Lihat Paket Spenva untuk pilihan upgrade. Pencatatan teks tetap tersedia.');
     if (response.statusCode != 200) throw const UserFacingException('Kuota belum dapat diverifikasi. Coba lagi; pencatatan teks tetap tersedia.');
@@ -95,7 +149,7 @@ class PlayBillingService extends ChangeNotifier {
     if (action == 'state') {
       if (generation != _purchaseGeneration) throw const UserFacingException('Sesi akun berubah. Perbarui pemakaian setelah masuk kembali.');
       final value = data['entitlement'];
-      entitlement = value is Map<String, dynamic> ? VerifiedEntitlement.fromServer(value, await accountId(backgroundOnly: backgroundOnly)) : null;
+      entitlement = value is Map<String, dynamic> ? VerifiedEntitlement.fromServer(value, _accountFromToken(authHeaders['Authorization']!.substring(7))) : null;
     }
     return data;
   }
@@ -109,18 +163,23 @@ class PlayBillingService extends ChangeNotifier {
     } catch (_) { return false; }
   }
 
-  Future<void> buy(ProductDetails product) async {
+  Future<void> buy(ProductDetails product, {String? offerId}) async {
     if (!PlayReleaseConfig.billingConfigured) throw StateError('Paket belum dibuka untuk pembelian.');
     if (pending) return;
     // Prevent purchasing a second simultaneous subscription. Google Play's
     // management page handles cancellation; switch after the old plan expires.
-    await quotaRequest('state');
+    final generation = _purchaseGeneration;
+    final state = await quotaRequest('state');
     final current = entitlement;
-    if (current?.active == true) throw StateError('Anda sudah berlangganan. Kelola paket di Google Play sebelum mengganti paket.');
+    if (current != null && current.active) throw StateError(current.complimentary ? 'Akses hadiah masih aktif. Anda tidak perlu membeli langganan.' : 'Anda sudah berlangganan. Kelola paket di Google Play sebelum mengganti paket.');
+    if (offerId != null && allowedOffer(state, product.id) != offerId) throw StateError('Penawaran sudah tidak tersedia untuk akun ini.');
+    final selected = selectedOffer(product);
+    if (selected == null || _offerId(selected) != offerId || selected.offerIdToken.isEmpty || selected.basePlanId != (product.id.endsWith('_yearly') ? 'yearly' : 'monthly')) throw StateError('Penawaran tidak valid. Muat ulang paket.');
     final identity = await accountId();
+    if (generation != _purchaseGeneration) throw StateError('Akun berubah. Silakan ulangi pembelian.');
     pending = true; message = null; notifyListeners();
     try {
-      final started = await store.buyNonConsumable(purchaseParam: PurchaseParam(productDetails: product, applicationUserName: identity));
+      final started = await store.buyNonConsumable(purchaseParam: GooglePlayPurchaseParam(productDetails: product, applicationUserName: identity, offerToken: selected.offerIdToken));
       if (!started) pending = false;
     } catch (_) { pending = false; rethrow; }
     finally { notifyListeners(); }

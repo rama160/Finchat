@@ -35,7 +35,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       return;
     }
     try {final value = await billing.quotaRequest('state'); if (mounted) setState(() { usage = value; quotaMessage = null; _usageEntitlement = _entitlementKey; });}
-    catch (_) {if (mounted) setState(() => quotaMessage = 'Masuk dengan Google dan hubungkan layanan kuota untuk melihat pemakaian.');}
+    catch (_) {if (mounted) setState(() { usage = null; billing.entitlement = null; quotaMessage = 'Masuk dengan Google dan hubungkan layanan kuota untuk melihat pemakaian.'; });}
   }
   String? get _entitlementKey => billing.entitlement == null ? null : '${billing.entitlement!.tier.name}_${billing.entitlement!.expiresAt.toIso8601String()}';
   void _changed() {
@@ -44,14 +44,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     setState(() {});
   }
   @override void dispose() { billing.removeListener(_changed); super.dispose(); }
-  Future<void> _buy(PlanOffer plan) async {
+  Future<void> _buy(PlanOffer plan, {String? offerId}) async {
     final session = SessionScope.of(context).session;
     if (session?.authProvider != 'google') {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Masuk dengan Google untuk menghubungkan langganan.'))); return;
     }
-    final product = billing.product(plan.productIdFor(yearly)!);
+    final product = billing.product(plan.productIdFor(yearly)!, offerId: offerId);
     if (product == null) return;
-    try { await billing.buy(product); }
+    try { await billing.buy(product, offerId: offerId); }
     catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Bad state: ', '')))); }
   }
   String _price(PlanOffer plan) {
@@ -59,6 +59,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     if (product == null) return formatRupiah(yearly ? plan.yearlyRupiah : plan.suggestedRupiah);
     return product.currencyCode == 'IDR' ? formatRupiah(product.rawPrice) : product.price;
   }
+  String? _specialOffer(PlanOffer plan) => PlayBillingService.allowedOffer(usage, plan.productIdFor(yearly) ?? '');
+  String _specialTerms(PlanOffer plan) {
+    final id = _specialOffer(plan);
+    final product = id == null ? null : billing.product(plan.productIdFor(yearly)!, offerId: id);
+    return product == null ? '' : PlayBillingService.offerTerms(product);
+  }
+  bool get _hasActiveAccess => billing.entitlement?.active == true;
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Paket Spenva')),
     body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -67,6 +74,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       const Text('Teks, transaksi, kategori dan laporan dasar tetap gratis. Voice, Scan dan AI memiliki kuota terpisah setiap bulan.'),
       const SizedBox(height: 12),
       SegmentedButton<bool>(segments: const [ButtonSegment(value: false, label: Text('Bulanan')), ButtonSegment(value: true, label: Text('Tahunan'))], selected: {yearly}, onSelectionChanged: (value) => setState(() => yearly = value.single)),
+      if (_hasActiveAccess && billing.entitlement!.complimentary) Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Hadiah Premium ${offerFor(billing.entitlement!.tier).displayName} aktif', style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text(billing.entitlement!.permanentGift ? 'Tanpa batas waktu, dapat dicabut oleh admin.' : 'Berlaku hingga ${billing.entitlement!.expiresAt.toLocal().toString().split(' ').first}.'),
+        const Text('Rp0 • Tidak ada pembelian atau tagihan otomatis dari hadiah ini. Langganan Google Play yang sudah ada harus dikelola secara terpisah.'),
+      ]))),
       if (usage != null) Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Pemakaian bulan ini', style: TextStyle(fontWeight: FontWeight.bold)),
         for (final entry in {'voice':'Voice','ocr':'Scan','ai':'AI'}.entries) Text('${entry.value}: ${usage!['used'][entry.key]} / ${usage!['limits'][entry.key]}'),
@@ -87,7 +99,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         if (plan.priority) const Text('Prioritas kapasitas AI dan antrean laporan dukungan'),
         if (plan.tier != SubscriptionTier.free) ...[
           const SizedBox(height: 12),
-          FilledButton(onPressed: billing.pending || !PlayReleaseConfig.billingConfigured || billing.product(plan.productIdFor(yearly)!) == null ? null : () => _buy(plan), child: Text(billing.pending ? 'Memproses…' : 'Pilih ${plan.displayName}')),
+          FilledButton(onPressed: billing.pending || _hasActiveAccess || !PlayReleaseConfig.billingConfigured || billing.product(plan.productIdFor(yearly)!) == null ? null : () => _buy(plan), child: Text(billing.pending ? 'Memproses…' : 'Pilih ${plan.displayName}')),
+          if (!_hasActiveAccess && _specialOffer(plan) != null && _specialTerms(plan).isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text('Penawaran khusus akun Anda', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(_specialTerms(plan)),
+            const Text('Tidak wajib membeli. Pembayaran dan pembatalan melalui Google Play.'),
+            OutlinedButton(onPressed: billing.pending ? null : () { final id = _specialOffer(plan); if (id != null) _buy(plan, offerId: id); }, child: const Text('Ambil penawaran Google Play')),
+          ],
         ],
       ]))),
       const Text('Harga akhir mengikuti Google Play. Paket tahunan dibayar sekaligus; kuota tetap diperbarui setiap bulan dan tidak diakumulasikan. Langganan diperpanjang otomatis sampai dibatalkan. Akses berlanjut sampai masa berlaku berakhir. Pergantian paket dilakukan setelah paket lama berakhir. AI pribadi belum tersedia sebelum konfigurasi provider yang sesuai; kuota bukan jaminan ketersediaan layanan.'),

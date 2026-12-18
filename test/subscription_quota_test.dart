@@ -70,6 +70,27 @@ void main() {
     expect(billing.calls.single['success'], false);
     expect(billing.calls.single['id'], 'operation_scan');
   });
+  test('complimentary status is server scoped; discounts expire and do not unlock tiers', () {
+    final expires = DateTime.now().add(const Duration(days: 30)).toIso8601String();
+    final gift = VerifiedEntitlement.fromServer({
+      'active': true, 'accountId': 'account', 'tier': 'pro',
+      'expiresAt': expires, 'status': 'COMPLIMENTARY',
+    }, 'account');
+    expect(gift?.complimentary, true);
+    expect(gift?.permanentGift, false);
+    expect(VerifiedEntitlement.fromServer({
+      'active': true, 'accountId': 'other', 'tier': 'pro',
+      'expiresAt': expires, 'status': 'COMPLIMENTARY',
+    }, 'account'), isNull);
+    final state = {'discountOffer': {'productId': 'finchat_plus_monthly',
+      'offerId': 'promo-50', 'expiresAt': expires}};
+    expect(PlayBillingService.allowedOffer(state, 'finchat_plus_monthly'), 'promo-50');
+    expect(PlayBillingService.allowedOffer(state, 'finchat_pro_monthly'), isNull);
+    expect(PlayBillingService.allowedOffer({'discountOffer': {
+      'productId': 'finchat_plus_monthly', 'offerId': 'promo-50',
+      'expiresAt': '2020-01-01',
+    }}, 'finchat_plus_monthly'), isNull);
+  });
   test('free preserves core reports while paid plans enable automation and comparison', () {
     final free = offerFor(SubscriptionTier.free), plus = offerFor(SubscriptionTier.basic);
     expect(free.advanced, false);expect(free.automaticBackup,false);expect(free.pdfRequests,1);

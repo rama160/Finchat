@@ -1,6 +1,6 @@
 # Persiapan publikasi Play
 
-**Versi sumber: 0.3.6+21**
+**Versi sumber: 0.3.7+22**
 
 AAB dapat lulus teknis sementara aplikasi belum siap publikasi. Daftar di bawah adalah **9 blocker profile repository**, bukan daftar seluruh kebijakan Google. Nilai saat ini dibaca oleh tooling/play/check_bundle.py dari publication-profile.json dan environment build.
 
@@ -25,3 +25,11 @@ Jika SPENVA_BILLING_ENDPOINT diaktifkan, gate tambahan berlaku: play_products_ve
 AAB Play wajib permanent upload key, targetAPI36/minAPI24, signed, manifest/ELF/bundle/universal-APK16KB lulus. Upload key dipertahankan; App Signing certificate untuk OAuth diambil dari Console. Jangan upload APK pilot sebagai AAB atau menganggap APK berfungsi berarti Play-distributed OAuth sudah teruji.
 
 Acceptance sebelum publish: update existing install, Google/Drive, camera/gallery/file/denied permissions, microphone, keyboard/font besar, report/PDF, invalid/legacy restore, logout/Back, deletion cloud-failure, Play license purchase/pending/renew/cancel/grace/expiry/refund/restore lintas perangkat bila billing aktif; pre-launch report dan akses reviewer. [DATA_SAFETY](DATA_SAFETY.md), [SUBSCRIPTION](SUBSCRIPTION.md), [VALIDATION](VALIDATION.md).
+
+## Aktivasi hadiah dan diskon
+
+- Deploy Worker `spenva-play-billing` dari SHA yang lulus tes; pertahankan QUOTA, FEEDBACK, GOOGLE_CLIENT_ID dan ADMIN_TOKEN. Tidak perlu database/Worker baru. Admin shell di `https://spenva-play-billing.finchat-ai-gateway.workers.dev/admin/promotions`; gunakan token admin yang sudah ada, jangan kirim token ke GitHub/chat. Uji grant dan revoke akun Google nyata sebelum review.
+- Di Play Console → Monetize with Play → Products → Subscriptions, buat/aktifkan enam product/base plan yang sama dengan katalog (monthly/yearly), lalu Add offer pada base plan, eligibility Developer determined, set fase harga/durasi dan Indonesia. Masukkan product ID serta offer ID persis ke admin; harga final dan perpanjangan tampil dari Play. Rilis tidak memakai checkout eksternal.
+- Publisher API service account dan secret PLAY_SERVICE_ACCOUNT_EMAIL/PLAY_SERVICE_ACCOUNT_PRIVATE_KEY wajib sebelum pembelian berbayar; uji akun license tester, restore, cancel, expiry dan diskon nyata. Jangan mengaktifkan AI pribadi tanpa provider yang diizinkan/biaya disetujui. Review Data safety, public privacy/terms dan akses reviewer setelah deployment.
+- Production access sudah diberikan (18 Desember 2026, screenshot pemilik). Build AAB baru dan bukti runtime tetap diperlukan; jangan gunakan AAB lama atau mengisi boolean kesiapan tanpa verifikasi.
+- Kebijakan: https://support.google.com/googleplay/android-developer/answer/140504 dan https://support.google.com/googleplay/android-developer/answer/9858738

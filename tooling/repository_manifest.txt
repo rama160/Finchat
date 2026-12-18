@@ -139,6 +139,8 @@ server/play-billing/meter.mjs
 server/play-billing/meter.test.mjs
 server/play-billing/package.json
 server/play-billing/plans.generated.mjs
+server/play-billing/promotion_admin.mjs
+server/play-billing/promotions.mjs
 server/play-billing/worker.mjs
 server/play-billing/worker.test.mjs
 server/play-billing/wrangler.jsonc

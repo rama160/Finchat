@@ -1,8 +1,12 @@
 # Validasi runtime dan build saat ini
 
-**Versi sumber: 0.3.6+21**
+**Versi sumber: 0.3.7+22**
 
 Runtime, aset, dependency lock dan workflow diuji sebelum integrasi pada `570ef1a1c7597393e0e84786539f4fa12f84a350`, lalu seluruh workflow dijalankan ulang dan lulus dari **main** commit `678f08da89e9b39b170376032387d6c46a95dafc` (10 Oktober 2026). Commit final sesudahnya merapikan catatan bukti/audit serta memperluas daftar cleanup eksplisit BAT agar file usang dari overlay ZIP tidak masuk kembali; tidak mengganti runtime, dependensi atau workflow build. Daftar cleanup 28 path diperiksa statis, semuanya memang tidak ada pada source current; file lain tidak dihapus. Eksekusi BAT native Windows belum diuji. Integrasi ke sumber utama **main** melalui [PR #4](https://github.com/rama160/Finchat/pull/4). Gunakan main untuk ZIP/build harian. Hasil +19 dan branch lama bukan sertifikasi versi ini.
+
+## Validasi versi 0.3.7+22 (18 Desember 2026)
+
+Kandidat hadiah Premium dan diskon akun; runtime berubah pada registry/worker, pemilihan ProductDetails dan halaman paket. Backend tests ditambah untuk admin authentication, email/subject mismatch, quota, revocation, paid precedence, deletion, discount eligibility. Flutter regression ditambah untuk parsing hadiah dan offer eligibility. Belum ada bukti CI/AAB/deploy dari versi ini saat commit sumber; periksa run terbaru pada SHA main, lalu uji perangkat dan pembelian license tester. Akses production granted menurut screenshot pemilik, bukan bukti billing/AI live. Publisher credentials dan aktivasi provider harus dikonfirmasi. Semua bukti di bawah adalah riwayat, bukan sertifikasi +22.
 
 ## Validasi versi 0.3.6+21
 

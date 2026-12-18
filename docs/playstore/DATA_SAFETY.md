@@ -1,7 +1,7 @@
 # Data Safety dan akses reviewer
 
 
-**Versi sumber: 0.3.6+21**
+**Versi sumber: 0.3.7+22**
 
 This is an implementation-informed draft, not a completed Console declaration. The publisher must reconcile it with current Google SDK disclosures, backend hosting/logging, voice recognizer providers and actual release configuration. Data sent off-device can be collected even if ephemeral. Do not tick “no data collected” simply because the primary database is local.
 
@@ -11,6 +11,7 @@ This is an implementation-informed draft, not a completed Console declaration. T
 | Transaction amount/date/category/description, income/balance | Local SQLite; entire DB to chosen Google Drive account only when backup requested/enabled | App functionality/backup; Financial info → Other financial info; descriptions may contain personal info. Backup may include other local profiles on shared device. |
 | Questions, summaries and ≤25 transaction snippets | Cloudflare → Gemini **Paid API only**, after authenticated quota/entitlement verification + in-app18+/cloud consent | App functionality; Other financial info and Other in-app messages where applicable. Sent off device, optional, no custom server persistence; review Google retention/security terms. |
 | Play purchase token/account hash/expiry/Voice-Scan-AI-PDF usage | Verification server/Google Play; pseudonymous quota in Durable Object | Purchases/payment authorization/security; Purchase history and User IDs; counter end of cycle+30days, no financial prompts. Google maintains its own purchase records. |
+| Selected promotional email, bound pseudonymous Google subject, plan/offer, dates and bounded access history | Operator-only promotion registry; verified account lookup | Account management and app functionality; Email address, User IDs; removed on verified deletion or operator removal. Review public policy and declaration. |
 | Feedback reason; optionalquestion/answer | FEEDBACK KV after explicit in-app report | Support/content safety;30day retention. Review Other in-app messages/financial info if user deliberately includes them. Operator-only admin endpoint. |
 | Voice | Platform speech recognizer on demand | Local/device service may use network; review Audio files/voice according to actual recognizer and SDK disclosures. Do not promise fully offline speech. Spenva does not upload audio to paid AI. |
 | Receipt photos | Camera/gallery picker → device ML Kit OCR and temporary plugin paths | Device-only image processing is not collection by the app; photos are not sent to AI. Confirm SDK telemetry and temp-file behavior on release device. |

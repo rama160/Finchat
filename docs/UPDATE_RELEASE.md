@@ -1,6 +1,6 @@
 # Sinkronisasi, build dan release
 
-**Versi sumber: 0.3.6+21**
+**Versi sumber: 0.3.7+22**
 
 ## Sumber dan versi
 

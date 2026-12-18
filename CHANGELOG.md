@@ -2,6 +2,12 @@
 
 Versi aktif dan bukti tes terdapat pada entri terbaru dan [VALIDATION](docs/playstore/VALIDATION.md). Entri lama adalah riwayat; keterangan branch/versi/status lama tidak berlaku sebagai panduan source saat ini.
 
+## 0.3.7+22 — 18 Desember 2026
+
+- Tambahkan hadiah Premium Plus/Pro/Max per email Google terverifikasi dengan masa berlaku, aktivasi pertama/terjadwal, admin revoke dan riwayat terbatas; kuota existing dan paid precedence.
+- Tambahkan admin shell terpisah dan eligibility penawaran developer-determined Google Play; pilih offer token yang benar dan tampilkan fase harga dari Play. Tidak ada pembayaran eksternal atau aktivasi AI/paid infrastructure.
+- Tambahkan regresi, update privacy/site/data safety dan panduan review. Tidak mengubah schema, signing, login, restore atau workflow build logic. CI, AAB dan live acceptance belum diverifikasi pada saat commit kandidat.
+
 ## 0.3.6+21 — 12 Oktober 2026
 
 - Naikkan versionCode ke 21 untuk pembaruan Closed Testing; sinkronkan metadata runtime, release dan header dokumentasi dari pubspec.

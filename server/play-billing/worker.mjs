@@ -2,6 +2,8 @@
 // Gemini project, a Publisher API service account, KV and a Durable Object.
 import {catalog} from './plans.generated.mjs';
 import {metered} from './meter.mjs';
+import {authoritativeEmail,promotionRegistry} from './promotions.mjs';
+import {promotionAdmin} from './promotion_admin.mjs';
 export const PACKAGE = 'com.finchat.finchat';
 export const PLANS = Object.freeze(Object.fromEntries(catalog.flatMap(p=>Object.entries(p.products).map(([cycle,id])=>[id,{tier:p.tier,limit:p.ai,cycle}]))));
 const enc = new TextEncoder();
@@ -35,7 +37,7 @@ async function identity(request, env, net) {
     const jwk=jwksCache.keys.find(x=>x.kid===header.kid); if(!jwk) { jwksCache=null; throw Error(); }
     const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
     if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,unb64(parts[2]),enc.encode(parts[0]+'.'+parts[1]))) throw Error();
-    return await hash(claims.sub);
+    return {account:await hash(claims.sub),email:authoritativeEmail(claims)};
   } catch(error) { if(error instanceof Fault) throw error; throw new Fault(401,'invalid_identity'); }
 }
 async function publisherToken(env,net) {
@@ -70,6 +72,7 @@ export class Quota {
   constructor(state) { this.state=state; }
   async fetch(request) {
     const input=await request.json();
+    if(typeof input.action==='string' && input.action.startsWith('promotion:'))return promotionRegistry(this.state,input);
     if(input.action==='testing') {
       if (typeof input.enabled === 'boolean') await this.state.storage.put('testingAccess', input.enabled);
       return json({enabled: await this.state.storage.get('testingAccess') === true});
@@ -127,14 +130,21 @@ async function objectCall(env,account,input) {
   if(!env.QUOTA) throw new Fault(503,'quota_not_configured');
   return env.QUOTA.get(env.QUOTA.idFromName(account)).fetch('https://internal/',{method:'POST',body:JSON.stringify(input)});
 }
-async function accountEntitlement(request,account,env,net) {
+const promotionObject='spenva-promotions-v1';
+async function promotions(env,person) {
+  if(!person.email)return {gift:null,discount:null};
+  const response=await objectCall(env,promotionObject,{action:'promotion:lookup',...person});
+  if(!response.ok)throw new Fault(503,'promotion_unavailable');
+  return response.json();
+}
+async function accountEntitlement(request,account,env,net,gift=null) {
   // A stale device token must never downgrade the account's newer purchase.
   // New purchases update this association only after /purchases/verify succeeds.
   const stored=(await (await objectCall(env,account,{action:'token'})).json()).token;
   const token=stored || request.headers.get('X-Play-Purchase-Token');
-  if(!token)return null;
+  if(!token)return gift;
   try {const entitlement=await verifyPurchase(token,account,env,net);await objectCall(env,account,{action:'token',token,until:Date.parse(entitlement.expiresAt)+30*86400000});return entitlement;}
-  catch(error) {if(error instanceof Fault && error.status===403 && (['subscription_inactive','purchase_verification_failed'].includes(error.message) || (!stored && error.message==='account_mismatch')))return null;throw error;}
+  catch(error) {if(error instanceof Fault && error.status===403 && (['subscription_inactive','purchase_verification_failed'].includes(error.message) || (!stored && error.message==='account_mismatch')))return gift;throw error;}
 }
 async function quota(env,account,entitlement,operationId,action) {
   return objectCall(env,account,{action:action==='refund'?'settle':action,resource:action==='reserve'?'ai':undefined,operationId,success:action==='refund'?false:true,entitlement});
@@ -158,6 +168,13 @@ export async function handle(request,env,net=fetch) {
   try {
     const path=new URL(request.url).pathname;
     if(path==='/health' && request.method==='GET') return json({service:'spenva-play',version:1});
+    if(path==='/admin/promotions' && request.method==='GET')return promotionAdmin();
+    if(path==='/v1/admin/promotions' && request.method==='POST') {
+      if(!env.ADMIN_TOKEN || request.headers.get('Authorization')!=='Bearer '+env.ADMIN_TOKEN)throw new Fault(401,'admin_required');
+      const body=await readBody(request);
+      if(!body || !['list','save','revoke','remove'].includes(body.action))throw new Fault(400,'invalid_action');
+      return objectCall(env,promotionObject,{...body,action:'promotion:'+body.action});
+    }
     if(path==='/v1/admin/testing-access' && request.method==='POST') {
       if (!env.ADMIN_TOKEN || request.headers.get('Authorization') !== 'Bearer '+env.ADMIN_TOKEN) throw new Fault(401,'admin_required');
       const body=await readBody(request);
@@ -182,13 +199,13 @@ export async function handle(request,env,net=fetch) {
       return json({reports,cursor:page.list_complete?null:page.cursor});
     }
     if(request.method!=='POST') throw new Fault(404,'not_found');
-    const account=await identity(request,env,net);
+    const person=await identity(request,env,net), account=person.account;
     if(path==='/v1/feedback') {
       if(!env.FEEDBACK) throw new Fault(503,'reporting_not_configured');
       const body=await readBody(request);
       if(typeof body.reason!=='string' || !body.reason.trim() || body.reason.length>500 || (body.question!=null && (typeof body.question!=='string'||body.question.length>5000)) || (body.answer!=null && (typeof body.answer!=='string'||body.answer.length>10000))) throw new Fault(400,'invalid_report');
       const key='report:'+account+':'+crypto.randomUUID();
-      const member=env.QUOTA ? await accountEntitlement(request,account,env,net) : null;
+      const member=env.QUOTA ? await accountEntitlement(request,account,env,net,(await promotions(env,person)).gift) : null;
       const priority=catalog.find(p=>p.tier===member?.tier)?.priority===true;
       await env.FEEDBACK.put(key,JSON.stringify({priority,tier:member?.tier ?? 'free',reason:body.reason,question:body.question,answer:body.answer,createdAt:new Date().toISOString()}),{expirationTtl:30*86400});
       return json({received:true},201);
@@ -198,6 +215,10 @@ export async function handle(request,env,net=fetch) {
       const keys=[]; let cursor;
       do {const page=await env.FEEDBACK.list({prefix:'report:'+account+':',cursor}); keys.push(...page.keys.map(x=>x.name)); cursor=page.list_complete?null:page.cursor;} while(cursor);
       for(const key of keys) await env.FEEDBACK.delete(key);
+      if(env.QUOTA) {
+        const removed=await objectCall(env,promotionObject,{action:'promotion:delete-self',...person});
+        if(!removed.ok)throw new Fault(503,'promotion_deletion_unavailable');
+      }
       return json({deleted:true,quotaRetention:'current_subscription_end_plus_30_days'});
     }
     if(path==='/v1/purchases/verify') {
@@ -209,11 +230,12 @@ export async function handle(request,env,net=fetch) {
       if(body.resource==='ai')throw new Fault(403,'ai_server_only');
       if(action==='reserve' && !['voice','ocr','pdf'].includes(body.resource))throw new Fault(400,'invalid_resource');
       if(action==='reserve' && (typeof body.operationId!=='string' || !/^[a-zA-Z0-9_-]{8,100}$/.test(body.operationId)))throw new Fault(400,'invalid_resource_or_operation');
-      const entitlement=await accountEntitlement(request,account,env,net);
+      const special=await promotions(env,person);
+      const entitlement=await accountEntitlement(request,account,env,net,special.gift);
       const testingAccess=(await (await objectCall(env,account,{action:'testing'})).json()).enabled===true;
       if (testingAccess && action==='reserve') return json({ok:true,testingAccess:{enabled:true,localInput:true}});
       const result=await objectCall(env,account,{action,entitlement,resource:body.resource,operationId:body.operationId,success:body.success,event:body.event,count:body.count});
-      if(action==='state' && result.ok)return json({...await result.json(),personalAiEnabled:env.PAID_AI_CONFIRMED==='true',educationAiEnabled:env.UNPAID_EDUCATION_ENABLED==='true',entitlement,testingAccess:{enabled:testingAccess,localInput:testingAccess}});
+      if(action==='state' && result.ok)return json({...await result.json(),personalAiEnabled:env.PAID_AI_CONFIRMED==='true',educationAiEnabled:env.UNPAID_EDUCATION_ENABLED==='true',entitlement,discountOffer:entitlement?null:special.discount,testingAccess:{enabled:testingAccess,localInput:testingAccess}});
       return result;
     }
     if(path==='/v1/ai/chat') {
@@ -221,7 +243,7 @@ export async function handle(request,env,net=fetch) {
       const paid=env.PAID_AI_CONFIRMED==='true';
       if(!env.GEMINI_API_KEY || (!paid && (env.UNPAID_EDUCATION_ENABLED!=='true' || !Object.hasOwn(education,body.topic) || body.messages!=null)))throw new Fault(503,'ai_unavailable');
       if(paid && (!Array.isArray(body.messages) || body.messages.length!==1 || body.messages[0]?.role!=='user' || typeof body.messages[0].text!=='string' || body.messages[0].text.length>10000))throw new Fault(400,'invalid_prompt');
-      const entitlement=await accountEntitlement(request,account,env,net);
+      const entitlement=await accountEntitlement(request,account,env,net,(await promotions(env,person)).gift);
       const prompt=paid?body.messages[0].text:education[body.topic];
       const token=crypto.randomUUID().replaceAll('-','');
       const reservation=await quota(env,account,entitlement,token,'reserve'); if(!reservation.ok) return reservation;

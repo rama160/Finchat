@@ -1,6 +1,6 @@
 # Langganan dan kuota
 
-**Versi sumber: 0.3.6+21**
+**Versi sumber: 0.3.7+22**
 
 Katalog, harga, produk dan kuota hanya berasal dari [subscription_plans.json](../../assets/config/subscription_plans.json). [PLANS](PLANS.md) adalah tabel generated; bukan salinan angka manual. Nama publik Free/Plus/Pro/Max; enum internal basic/unlimited tetap kompatibel. Google Play ProductDetails menentukan harga yang benar-benar dibayar pengguna.
 
@@ -29,3 +29,7 @@ Feedback tersimpan30 hari, dengan Q/A hanya jika checkbox dipilih. Ledger pseudo
 ## Aktivasi
 
 Server sumber tersedia di server/play-billing, belum di-deploy. Perlu DO/KV, Google OAuth audience, Publisher service account/API, product/base plans, endpoint dan acceptance Play license billing. Tidak ada RTDN; entitlement diverifikasi on-demand. Uji pending/ack, renew/cancel/grace/expiry/refund, account mismatch, restore/device switch, quota paralel, refund failure, retention/deletion dan plugin HP. [LAUNCH](LAUNCH.md) memuat gate publikasi; [VALIDATION](VALIDATION.md) memuat hasil CI nyata.
+
+## Hadiah dan diskon akun (Production)
+
+Admin membuka `/admin/promotions` pada Worker billing dengan ADMIN_TOKEN. Grant email Gmail/Workspace yang otoritatif dan terverifikasi Google, lalu bind ke hash Google subject pada akses pertama; email dari body aplikasi tidak dipercaya. Hadiah Plus/Pro/Max dapat sementara atau sampai dicabut, mulai sekarang/pertama verifikasi/tanggal tertentu. Tidak ada tagihan atau checkout; kuota paket normal tetap berlaku. Paid entitlement yang masih aktif didahulukan. Diskon adalah kelayakan atas product ID dan offer ID developer-determined yang dibuat/diaktifkan di Play Console. Harga, fase dan token dipilih dari ProductDetails Play, bukan nominal buatan backend; cek kelayakan ulang saat checkout. Tidak membatalkan langganan aktif. Hapus grant melalui admin atau penghapusan akun terverifikasi. Tidak mengubah Alpha/personal AI. Lihat LAUNCH untuk aktivasi.

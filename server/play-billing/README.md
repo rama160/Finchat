@@ -1,6 +1,6 @@
 # Spenva subscription dan quota server
 
-**Versi sumber: 0.3.6+21**
+**Versi sumber: 0.3.7+22**
 
 
 Separate Worker from the existing finchat-ai-gateway. Prepared source, not deployed. Run Node24 `node --test` or `npm test` for all backend tests. Upstream tests are simulations, not evidence of real Play purchases. Catalog, prices, quotas and AI level are generated from assets/config/subscription_plans.json; regenerate with tooling/play/generate_subscription.py, and validate with --check.
@@ -28,3 +28,7 @@ Set an ADMIN_TOKEN for reports. GEMINI_API_KEY is only required if cloud AI is e
 Configure a separate free-plan deployment only after bindings/identity/secrets are available. Set SPENVA_BILLING_ENDPOINT only after deployed tests. Test real Play internal-license purchases, pending/ack, cancel-until-expiry, refund/revocation, grace/expiry, restore/reinstall and account mismatch. Test parallel DO reservations, monthly/yearly boundaries, failure refunds, retention alarms, feedback/operator deletion and native Voice/OCR/PDF gates. No RTDN is configured; access is verified against Google on demand. Changes to another product are offered after the current paid period expires; no prorated upgrade is advertised.
 
 Client Voice/OCR/PDF gates can be bypassed on modified/rooted apps; server AI enforcement is authoritative. Metered production features require a Google account and server connection; text/storage/basic reports stay offline. Counter completion events are best-effort operational monitoring, not audited billing records or a global conversion/churn dashboard. See docs/playstore/SUBSCRIPTION.md and LAUNCH.md for complete limits and activation gates.
+
+## Account promotions
+
+Existing QUOTA Durable Object class hosts an isolated registry at `spenva-promotions-v1`. No migration or new binding. GET `/admin/promotions` is an HTML shell with no user data; POST `/v1/admin/promotions` requires ADMIN_TOKEN (list/save/revoke/remove). Verified authoritative Google email is matched and bound to the Google subject hash; no client email or tier is trusted. Grant data and bounded change history are operator-only; account deletion removes matching records. Gift tier is metered normally and does not initiate Play billing. Verified paid entitlement has precedence. Discount record specifies an existing Play product/offer ID and an eligibility window; client uses Play price phases and selected offer token, and rechecks eligibility before purchase. Use developer-determined offers in Console; never collect payment here. No new AI provider or paid infrastructure activated.

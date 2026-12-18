@@ -1,5 +1,5 @@
 Kebijakan privasi Spenva
-Berlaku sejak 10 Oktober 2026
+Berlaku sejak 18 Desember 2026
 
 Spenva membantu mencatat keuangan pribadi. Aplikasi bukan bank, layanan pinjaman, investasi, atau pengganti penasihat keuangan. Verifikasi kembali nominal, struk dan saran sebelum mengambil keputusan.
 
@@ -17,6 +17,8 @@ AI cloud memerlukan identitas Google yang diverifikasi server, kuota tersedia, k
 Kami tidak menyimpan isi permintaan/jawaban AI pada server aplikasi, kecuali Anda memilih melampirkannya dalam laporan. Penyedia dapat menyimpan log keamanan sesuai ketentuannya. Identitas Google, token pembelian, masa aktif, penghitung Voice/Scan/AI/PDF serta jumlah penyelesaian lokal/cloud dan kegagalan diproses untuk memverifikasi hak akses, memantau layanan dan mencegah penyalahgunaan. Penghitung operasional tidak memuat isi transaksi atau pertanyaan.
 
 Pembayaran ditangani Google Play. Harga final, periode bulanan atau tahunan dan perpanjangan otomatis ditampilkan sebelum konfirmasi. Pembayaran tidak dikelola melalui transfer atau dompet digital eksternal. Paket Free, Plus, Pro dan Max memiliki kuota masing-masing pada halaman Paket; teks dan fungsi lokal inti tetap tanpa batas. Kuota diperbarui bulanan, termasuk pada paket tahunan, dan tidak diakumulasikan. Permintaan AI yang gagal dikembalikan oleh server. Batalkan langganan melalui Google Play; akses tetap berlaku sampai periode yang dibayar berakhir. Menghapus akun atau aplikasi tidak membatalkan langganan.
+
+Akses hadiah dan penawaran khusus: pengelola dapat menyimpan email Google yang dipilih, pengenal akun pseudonim setelah verifikasi, jenis paket/offer, masa berlaku dan riwayat perubahan terbatas untuk mengelola akses. Hadiah tidak membuat transaksi atau perpanjangan otomatis. Diskon dibayar hanya melalui Google Play; setelah fase penawaran, harga dasar Play berlaku sesuai konfirmasi pembelian. Catatan akses disimpan sampai dihapus oleh pengelola atau permintaan penghapusan akun terverifikasi; akses yang dicabut tidak berlaku. Jangan mengirim data keuangan sebagai alasan pemberian akses.
 
 Laporan jawaban
 Anda dapat melaporkan jawaban dari dalam aplikasi. Alasan laporan dan, hanya jika Anda memilihnya, salinan pertanyaan/jawaban dikirim ke pengelola layanan untuk ditinjau. Laporan disimpan paling lama 30 hari. Jangan sertakan informasi pribadi yang tidak perlu.

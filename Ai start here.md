@@ -1,8 +1,8 @@
 # AI START HERE — Spenva / FinChat
 
-**Versi sumber: 0.3.6+21**
+**Versi sumber: 0.3.7+22**
 
-Repository `rama160/Finchat`. Target akhir dan sumber utama pengguna: **main**. Branch `spenva-source-of-truth` hanya staging integrasi; sesudah CI hijau gabungkan ke main agar tampilan default GitHub, ZIP dan `pubspec.yaml` benar-benar sama. Jangan menyatakan pembaruan main selesai sebelum membaca ulang remote main.
+Repository `rama160/Finchat`. Target akhir dan sumber utama pengguna: **main**. Perubahan hadiah/diskon langsung di main atas instruksi pemilik; jangan membuat branch baru atau force-push. Jangan menyatakan pembaruan main selesai sebelum membaca ulang remote main.
 
 Baca: [status canonical](docs/SPENVA_CANONICAL_SOURCE.md), [PRD](docs/PRD.md), [arsitektur](docs/ARCHITECTURE.md), [kontrak AI](docs/AI_CONTRACT.md), [audit setiap file](docs/FULL_REPOSITORY_AUDIT.md), [validasi](docs/playstore/VALIDATION.md), lalu CHANGELOG dan implementasi. Riwayat lama hanya pada [indeks arsip](docs/history/README.md).
 
@@ -19,3 +19,5 @@ Perubahan versi: edit pubspec → `python3 tooling/sync_metadata.py` → generat
 Local Flutter initialization sebelumnya diblokir automatic review karena percobaan akses metadata-service. Jangan mengulang jalur tersebut; gunakan GitHub CI untuk analyze/test/build. Formatter Dart mandiri dan tes Node/Python tersedia lokal.
 
 Handoff harus mencatat source/version, sebab dan perbaikan per file, schema impact, bukti tes/build, perubahan branch main serta acceptance perangkat/layanan eksternal yang belum dilakukan. Jangan mengklaim CI sebagai uji HP atau simulasi billing sebagai pembelian nyata.
+
+Hadiah/diskon: baca SUBSCRIPTION, LAUNCH dan modul server/play-billing/promotions.mjs. Grant email terverifikasi, paid precedence, diskon hanya Google Play developer-determined offers. Jangan menyatakan deploy/AAB/pembelian nyata lulus tanpa bukti baru; akses AI personal tetap nonaktif sampai provider sesuai dan biaya disetujui.

@@ -1,6 +1,6 @@
 # Spesifikasi produk Spenva
 
-**Versi sumber: 0.3.6+21**
+**Versi sumber: 0.3.7+22**
 
 Spenva adalah pencatat keuangan pribadi Android dengan interaksi chat dan sumber data lokal. Bukan bank, layanan transfer, pinjaman atau trading.
 
@@ -32,3 +32,7 @@ Logo/font offline; sapaan jam perangkat dan nama pengguna; composer putih membul
 ## Definisi selesai
 
 Analyze/test/regression dan build signed lulus pada SHA saat ini, dokumentasi sesuai implementasi, source main sesuai pubspec, tidak ada dead route/konfigurasi manual kedua. Uji real-device untuk OAuth/speech/OCR/picker/Drive/IME, lifecycle billing serta persyaratan Play dicatat terpisah dan harus selesai sebelum klaim production-ready.
+
+## Hadiah dan penawaran akun
+
+Admin menetapkan hadiah Plus/Pro/Max per email Google terverifikasi, sementara/permanen, mulai sekarang/pertama verifikasi/terjadwal, edit/cabut/hapus, dan kelayakan offer Play. Tidak ada tagihan hadiah; checkout diskon hanya Google Play. Data transaksi tetap saat grant berakhir. Uji live grant/revoke, checkout dan identity mismatch wajib sebelum rilis.
