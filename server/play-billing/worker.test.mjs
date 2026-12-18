@@ -291,3 +291,19 @@ test('admin shell contains no data or token and has CSP',async()=>{
  assert.equal(response.status,200);assert.match(response.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
  assert.ok(!(await response.text()).includes('secret-admin-value'));
 });
+
+test('admin dashboard gates private controls and has explicit login, cancel and list feedback',async()=>{
+ const response=await handle(new Request('https://test/admin/promotions'),{ADMIN_TOKEN:'hidden-secret'},network());
+ const html=await response.text();
+ assert.match(html,/<div id="app" hidden>/);
+ assert.match(html,/id="loginForm"/);
+ assert.match(html,/id="cancel"/);
+ assert.match(html,/id="search"/);
+ assert.match(html,/Login berhasil/);
+ assert.match(html,/Admin Token salah/);
+ assert.match(html,/akses tersimpan/);
+ assert.match(html,/Cabut akses/);
+ assert.ok(!html.includes('hidden-secret'));
+ const js=html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1];
+ assert.doesNotThrow(()=>new Function(js));
+});

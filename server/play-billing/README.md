@@ -32,3 +32,7 @@ Client Voice/OCR/PDF gates can be bypassed on modified/rooted apps; server AI en
 ## Account promotions
 
 Existing QUOTA Durable Object class hosts an isolated registry at `spenva-promotions-v1`. No migration or new binding. GET `/admin/promotions` is an HTML shell with no user data; POST `/v1/admin/promotions` requires ADMIN_TOKEN (list/save/revoke/remove). Verified authoritative Google email is matched and bound to the Google subject hash; no client email or tier is trusted. Grant data and bounded change history are operator-only; account deletion removes matching records. Gift tier is metered normally and does not initiate Play billing. Verified paid entitlement has precedence. Discount record specifies an existing Play product/offer ID and an eligibility window; client uses Play price phases and selected offer token, and rechecks eligibility before purchase. Use developer-determined offers in Console; never collect payment here. No new AI provider or paid infrastructure activated.
+
+### Admin dashboard usability
+
+Login verifies the existing ADMIN_TOKEN through the list endpoint before enabling controls. Trim copied whitespace or an optional Bearer prefix. Token remains in memory only, refresh logs out. Separate add/list views, status/search, clear successful/failed operations, cancel without saving, confirmed revoke/remove and edit/renew. Loaded counts are not global totals until all pages are loaded. No payment or grant behavior changed. UI-only Worker update does not require a new Android bundle.
