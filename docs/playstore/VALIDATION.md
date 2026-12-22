@@ -1,8 +1,13 @@
 # Validasi runtime dan build saat ini
 
-**Versi sumber: 0.3.7+22**
+**Versi sumber: 0.3.8+23**
 
 Runtime, aset, dependency lock dan workflow diuji sebelum integrasi pada `570ef1a1c7597393e0e84786539f4fa12f84a350`, lalu seluruh workflow dijalankan ulang dan lulus dari **main** commit `678f08da89e9b39b170376032387d6c46a95dafc` (10 Oktober 2026). Commit final sesudahnya merapikan catatan bukti/audit serta memperluas daftar cleanup eksplisit BAT agar file usang dari overlay ZIP tidak masuk kembali; tidak mengganti runtime, dependensi atau workflow build. Daftar cleanup 28 path diperiksa statis, semuanya memang tidak ada pada source current; file lain tidak dihapus. Eksekusi BAT native Windows belum diuji. Integrasi ke sumber utama **main** melalui [PR #4](https://github.com/rama160/Finchat/pull/4). Gunakan main untuk ZIP/build harian. Hasil +19 dan branch lama bukan sertifikasi versi ini.
+
+## Kandidat 0.3.8+23 (22 Desember 2026)
+
+- Plus bulanan: pengujian 20 Desember berhasil untuk pembelian, kuota, renewal, pembatalan dan kembali Free. Pro prepaid ditolak dan di-refund; pengguna menonaktifkan base plan lama dan mengaktifkan monthly-auto.
+- Kandidat menyesuaikan pemetaan klien/server, tampilan status dan refresh. CI, deploy Worker, AAB baru serta pengujian transaksi Pro belum dinyatakan lulus.
 
 ## Validasi versi 0.3.7+22 (18 Desember 2026)
 

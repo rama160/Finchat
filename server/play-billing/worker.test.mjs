@@ -2,12 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {evaluatePurchase,verifyPurchase,handle,hash,Quota,PLANS} from './worker.mjs';
 const now=Date.now(), future=new Date(now+86400000).toISOString();
-const purchase=(patch={})=>({subscriptionState:'SUBSCRIPTION_STATE_ACTIVE',externalAccountIdentifiers:{obfuscatedExternalAccountId:'account'},startTime:new Date(now-86400000).toISOString(),acknowledgementState:'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',lineItems:[{productId:'finchat_pro_monthly',offerDetails:{basePlanId:'monthly'},autoRenewingPlan:{autoRenewEnabled:true},expiryTime:future}],...patch});
+const purchase=(patch={})=>({subscriptionState:'SUBSCRIPTION_STATE_ACTIVE',externalAccountIdentifiers:{obfuscatedExternalAccountId:'account'},startTime:new Date(now-86400000).toISOString(),acknowledgementState:'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',lineItems:[{productId:'finchat_pro_monthly',offerDetails:{basePlanId:'monthly-auto'},autoRenewingPlan:{autoRenewEnabled:true},expiryTime:future}],...patch});
 for(const state of ['SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD','SUBSCRIPTION_STATE_CANCELED']) test('allows paid access until expiry: '+state,()=>assert.equal(evaluatePurchase(purchase({subscriptionState:state}),'account',now).tier,'pro'));
 for(const state of ['SUBSCRIPTION_STATE_EXPIRED','SUBSCRIPTION_STATE_ON_HOLD','SUBSCRIPTION_STATE_PAUSED','SUBSCRIPTION_STATE_PENDING']) test('denies '+state,()=>assert.throws(()=>evaluatePurchase(purchase({subscriptionState:state}),'account',now)));
 test('rejects wrong account, product, base plan, expired entitlement',()=> {
   assert.throws(()=>evaluatePurchase(purchase(),'other',now));
   for(const patch of [{productId:'attacker'},{offerDetails:{basePlanId:'invalid'}},{expiryTime:new Date(now-1).toISOString()},{autoRenewingPlan:undefined}]) assert.throws(()=>evaluatePurchase(purchase({lineItems:[{...purchase().lineItems[0],...patch}]}),'account',now));
+});
+test('exact base plan IDs for all products; prepaid and wrong IDs denied',()=>{
+  for(const [id,expected] of Object.entries({finchat_plus_monthly:'monthly',finchat_plus_yearly:'yearly',finchat_pro_monthly:'monthly-auto',finchat_pro_yearly:'yearly',finchat_max_monthly:'monthly',finchat_max_yearly:'yearly'})) {
+    const line={...purchase().lineItems[0],productId:id,offerDetails:{basePlanId:expected}};
+    assert.equal(evaluatePurchase(purchase({lineItems:[line]}),'account',now).basePlan,expected);
+    assert.throws(()=>evaluatePurchase(purchase({lineItems:[{...line,offerDetails:{basePlanId:expected==='monthly-auto'?'monthly':'monthly-auto'}}]}),'account',now));
+    assert.throws(()=>evaluatePurchase(purchase({lineItems:[{...line,autoRenewingPlan:undefined,prepaidPlan:{}}]}),'account',now));
+  }
 });
 test('four-tier catalog has explicit AI limits',()=>assert.deepEqual(Object.values(PLANS).map(x=>x.limit),[50,50,200,200,500,500]));
 const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);

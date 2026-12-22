@@ -2,6 +2,12 @@
 
 Versi aktif dan bukti tes terdapat pada entri terbaru dan [VALIDATION](docs/playstore/VALIDATION.md). Entri lama adalah riwayat; keterangan branch/versi/status lama tidak berlaku sebagai panduan source saat ini.
 
+## 0.3.8+23 — 22 Desember 2026
+
+- Perbaiki pemetaan Pro Bulanan: produk tetap finchat_pro_monthly, base plan monthly-auto; lima produk lain dan kuota/harga tidak berubah. Backend tetap mewajibkan auto-renewing dan identitas akun terverifikasi.
+- Tampilkan paket aktif, masa berlaku dan status pembatalan; muat ulang katalog/kuota dan refresh saat kembali ke aplikasi atau masa aktif berakhir. Tampilkan kode kegagalan verifikasi yang diizinkan tanpa token atau kredensial.
+- Regresi pemetaan enam produk serta penolakan prepaid; CI dan pengujian live belum dikonfirmasi saat kandidat dibuat. Tidak mengaktifkan AI berbayar.
+
 ## 0.3.7+22 — 18 Desember 2026
 
 - Tambahkan hadiah Premium Plus/Pro/Max per email Google terverifikasi dengan masa berlaku, aktivasi pertama/terjadwal, admin revoke dan riwayat terbatas; kuota existing dan paid precedence.

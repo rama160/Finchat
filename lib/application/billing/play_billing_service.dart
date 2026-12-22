@@ -49,8 +49,8 @@ class PlayBillingService extends ChangeNotifier {
         final result = await store.queryProductDetails(planCatalog.expand((p) => [p.productId, p.yearlyProductId]).whereType<String>().toSet());
         products = result.productDetails;
         message = result.error != null || result.notFoundIDs.isNotEmpty ? 'Sebagian paket belum tersedia di Google Play.' : null;
-      } else { message = 'Google Play belum tersedia. Semua fungsi Free tetap dapat digunakan.'; }
-    } catch (_) { message = 'Paket belum dapat dimuat. Coba lagi nanti.'; }
+      } else { products = []; message = 'Google Play belum tersedia. Semua fungsi Free tetap dapat digunakan.'; }
+    } catch (_) { products = []; message = 'Paket belum dapat dimuat. Coba lagi nanti.'; }
     notifyListeners();
   }
   // Select the exact Play base plan or authorized offer, not the first matching SKU.
@@ -67,8 +67,11 @@ class PlayBillingService extends ChangeNotifier {
     return id == null || id.isEmpty ? null : id;
   }
 
+  static String basePlanIdFor(String productId) => productId == 'finchat_pro_monthly'
+      ? 'monthly-auto' : productId.endsWith('_yearly') ? 'yearly' : 'monthly';
+
   ProductDetails? product(String id, {String? offerId}) {
-    final cycle = id.endsWith('_yearly') ? 'yearly' : 'monthly';
+    final cycle = basePlanIdFor(id);
     return products.where((p) {
       final details = selectedOffer(p);
       return p.id == id && details != null &&
@@ -132,7 +135,18 @@ class PlayBillingService extends ChangeNotifier {
   Future<VerifiedEntitlement?> _verify(String token) async {
     final response = await client.post(Uri.parse('${PlayReleaseConfig.backend}/v1/purchases/verify'),
       headers: await _headers(), body: jsonEncode({'purchaseToken': token})).timeout(const Duration(seconds: 25));
-    if (response.statusCode != 200) throw StateError('Google Play belum berhasil memverifikasi langganan.');
+    if (response.statusCode != 200) {
+      const known = {'billing_not_configured','billing_authorization_unavailable',
+        'purchase_verification_failed','purchase_acknowledgement_failed',
+        'invalid_product_or_expiry','account_mismatch','subscription_inactive',
+        'billing_anchor_missing','service_unavailable','authentication_required','invalid_identity'};
+      String code = 'verification_failed';
+      try {
+        final value = jsonDecode(response.body);
+        if (value is Map && known.contains(value['error'])) code = value['error'] as String;
+      } catch (_) { /* Keep generic error. */ }
+      throw StateError('Verifikasi Google Play belum berhasil (${response.statusCode}: $code).');
+    }
     return VerifiedEntitlement.fromServer(jsonDecode(response.body) as Map<String, dynamic>, await accountId());
   }
   Future<Map<String, dynamic>> quotaRequest(String action, {String? resource, String? operationId, bool? success, String? event, int? count, bool backgroundOnly = false}) async {
@@ -174,7 +188,7 @@ class PlayBillingService extends ChangeNotifier {
     if (current != null && current.active) throw StateError(current.complimentary ? 'Akses hadiah masih aktif. Anda tidak perlu membeli langganan.' : 'Anda sudah berlangganan. Kelola paket di Google Play sebelum mengganti paket.');
     if (offerId != null && allowedOffer(state, product.id) != offerId) throw StateError('Penawaran sudah tidak tersedia untuk akun ini.');
     final selected = selectedOffer(product);
-    if (selected == null || _offerId(selected) != offerId || selected.offerIdToken.isEmpty || selected.basePlanId != (product.id.endsWith('_yearly') ? 'yearly' : 'monthly')) throw StateError('Penawaran tidak valid. Muat ulang paket.');
+    if (selected == null || _offerId(selected) != offerId || selected.offerIdToken.isEmpty || selected.basePlanId != basePlanIdFor(product.id)) throw StateError('Penawaran tidak valid. Muat ulang paket.');
     final identity = await accountId();
     if (generation != _purchaseGeneration) throw StateError('Akun berubah. Silakan ulangi pembelian.');
     pending = true; message = null; notifyListeners();
@@ -205,7 +219,7 @@ class PlayBillingService extends ChangeNotifier {
           // the plugin transaction. Never acknowledge on a verification error.
           // Acknowledgement is performed by the verification server, not twice by the client.
           message = 'Paket ${offerFor(verified.tier).displayName} aktif hingga ${verified.expiresAt.toLocal().day}/${verified.expiresAt.toLocal().month}/${verified.expiresAt.toLocal().year}.';
-        } catch (_) { message = 'Verifikasi belum selesai. Pulihkan pembelian setelah koneksi kembali; akses lokal tetap tersedia.'; }
+        } catch (error) { message = error is StateError && error.message.toString().startsWith('Verifikasi Google Play belum berhasil') ? '${error.message} Tekan Pulihkan pembelian.' : 'Verifikasi belum selesai. Pulihkan pembelian setelah koneksi kembali; akses lokal tetap tersedia.'; }
       } else if (purchase.status == PurchaseStatus.error) { message = 'Pembelian belum berhasil. Tidak ada paket yang dibuka.'; }
       notifyListeners();
     }

@@ -1,6 +1,6 @@
 # Input suara
 
-**Versi sumber: 0.3.7+22**
+**Versi sumber: 0.3.8+23**
 
 SpeechToTextProvider mengadaptasi speech_to_text ke kontrak SpeechRecognitionProvider. VoiceInputService mengelola initialize/listen/stop/cancel, generation callback dan transcript buffer. TranscriptBuffer mempertahankan partial/final/cumulative/segmented text tanpa mengulang transaksi.
 

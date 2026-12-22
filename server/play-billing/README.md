@@ -1,6 +1,6 @@
 # Spenva subscription dan quota server
 
-**Versi sumber: 0.3.7+22**
+**Versi sumber: 0.3.8+23**
 
 
 Separate Worker from the existing finchat-ai-gateway. Prepared source, not deployed. Run Node24 `node --test` or `npm test` for all backend tests. Upstream tests are simulations, not evidence of real Play purchases. Catalog, prices, quotas and AI level are generated from assets/config/subscription_plans.json; regenerate with tooling/play/generate_subscription.py, and validate with --check.
@@ -36,3 +36,7 @@ Existing QUOTA Durable Object class hosts an isolated registry at `spenva-promot
 ### Admin dashboard usability
 
 Login verifies the existing ADMIN_TOKEN through the list endpoint before enabling controls. Trim copied whitespace or an optional Bearer prefix. Token remains in memory only, refresh logs out. Separate add/list views, status/search, clear successful/failed operations, cancel without saving, confirmed revoke/remove and edit/renew. Loaded counts are not global totals until all pages are loaded. No payment or grant behavior changed. UI-only Worker update does not require a new Android bundle.
+
+### Base Plan Pro Bulanan (22 Desember 2026)
+
+Product ID `finchat_pro_monthly` tetap sama; Base Plan `monthly-auto` (auto-renewing) menggantikan `monthly` (prepaid, inactive). Lima produk lain tetap menggunakan `monthly` atau `yearly` sesuai periode. Harga dan kuota tetap. Deploy backend kandidat setelah CI lulus sebelum menguji AAB versi 23.

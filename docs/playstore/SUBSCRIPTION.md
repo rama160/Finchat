@@ -1,6 +1,6 @@
 # Langganan dan kuota
 
-**Versi sumber: 0.3.7+22**
+**Versi sumber: 0.3.8+23**
 
 Katalog, harga, produk dan kuota hanya berasal dari [subscription_plans.json](../../assets/config/subscription_plans.json). [PLANS](PLANS.md) adalah tabel generated; bukan salinan angka manual. Nama publik Free/Plus/Pro/Max; enum internal basic/unlimited tetap kompatibel. Google Play ProductDetails menentukan harga yang benar-benar dibayar pengguna.
 
@@ -33,3 +33,7 @@ Server sumber tersedia di server/play-billing, belum di-deploy. Perlu DO/KV, Goo
 ## Hadiah dan diskon akun (Production)
 
 Admin membuka `/admin/promotions` pada Worker billing dengan ADMIN_TOKEN. Grant email Gmail/Workspace yang otoritatif dan terverifikasi Google, lalu bind ke hash Google subject pada akses pertama; email dari body aplikasi tidak dipercaya. Hadiah Plus/Pro/Max dapat sementara atau sampai dicabut, mulai sekarang/pertama verifikasi/tanggal tertentu. Tidak ada tagihan atau checkout; kuota paket normal tetap berlaku. Paid entitlement yang masih aktif didahulukan. Diskon adalah kelayakan atas product ID dan offer ID developer-determined yang dibuat/diaktifkan di Play Console. Harga, fase dan token dipilih dari ProductDetails Play, bukan nominal buatan backend; cek kelayakan ulang saat checkout. Tidak membatalkan langganan aktif. Hapus grant melalui admin atau penghapusan akun terverifikasi. Tidak mengubah Alpha/personal AI. Lihat LAUNCH untuk aktivasi.
+
+### Base Plan Pro Bulanan (22 Desember 2026)
+
+Product ID `finchat_pro_monthly` tetap sama; Base Plan `monthly-auto` (auto-renewing) menggantikan `monthly` (prepaid, inactive). Lima produk lain tetap menggunakan `monthly` atau `yearly` sesuai periode. Harga dan kuota tetap. Deploy backend kandidat setelah CI lulus sebelum menguji AAB versi 23.

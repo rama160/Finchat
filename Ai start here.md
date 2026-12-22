@@ -1,6 +1,6 @@
 # AI START HERE — Spenva / FinChat
 
-**Versi sumber: 0.3.7+22**
+**Versi sumber: 0.3.8+23**
 
 Repository `rama160/Finchat`. Target akhir dan sumber utama pengguna: **main**. Perubahan hadiah/diskon langsung di main atas instruksi pemilik; jangan membuat branch baru atau force-push. Jangan menyatakan pembaruan main selesai sebelum membaca ulang remote main.
 

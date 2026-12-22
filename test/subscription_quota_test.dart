@@ -46,6 +46,14 @@ void main() {
     expect(lease.billing, isNull);
     await lease.finish(true);
   }, skip: PlayReleaseConfig.isPlay);
+  test('exact base plan IDs match the six Play subscriptions', () {
+    const expected = {'finchat_plus_monthly':'monthly','finchat_plus_yearly':'yearly',
+      'finchat_pro_monthly':'monthly-auto','finchat_pro_yearly':'yearly',
+      'finchat_max_monthly':'monthly','finchat_max_yearly':'yearly'};
+    for (final entry in expected.entries) {
+      expect(PlayBillingService.basePlanIdFor(entry.key), entry.value);
+    }
+  });
   test('final catalog exposes correct prices, six products and independent resource limits', () {
     expect(planCatalog.map((p) => p.tier.displayName), ['Free','Plus','Pro','Max']);
     expect(planCatalog.map((p) => p.suggestedRupiah), [0,15000,39000,89000]);

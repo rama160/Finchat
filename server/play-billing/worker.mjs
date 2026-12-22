@@ -5,7 +5,7 @@ import {metered} from './meter.mjs';
 import {authoritativeEmail,promotionRegistry} from './promotions.mjs';
 import {promotionAdmin} from './promotion_admin.mjs';
 export const PACKAGE = 'com.finchat.finchat';
-export const PLANS = Object.freeze(Object.fromEntries(catalog.flatMap(p=>Object.entries(p.products).map(([cycle,id])=>[id,{tier:p.tier,limit:p.ai,cycle}]))));
+export const PLANS = Object.freeze(Object.fromEntries(catalog.flatMap(p=>Object.entries(p.products).map(([cycle,id])=>[id,{tier:p.tier,limit:p.ai,cycle,basePlan:id==='finchat_pro_monthly'?'monthly-auto':cycle}]))));
 const enc = new TextEncoder();
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 const unb64 = text => Uint8Array.from(atob(text.replaceAll('-','+').replaceAll('_','/')), c=>c.charCodeAt(0));
@@ -15,12 +15,12 @@ const json = (value,status=200) => new Response(JSON.stringify(value),{status, h
 export function evaluatePurchase(purchase, accountId, now=Date.now()) {
   if (!['SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD','SUBSCRIPTION_STATE_CANCELED'].includes(purchase.subscriptionState)) throw new Fault(403,'subscription_inactive');
   if (purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId !== accountId) throw new Fault(403,'account_mismatch');
-  const valid = (purchase.lineItems ?? []).filter(x=>PLANS[x.productId] && x.offerDetails?.basePlanId === PLANS[x.productId].cycle && x.autoRenewingPlan && Number.isFinite(Date.parse(x.expiryTime)));
+  const valid = (purchase.lineItems ?? []).filter(x=>PLANS[x.productId] && x.offerDetails?.basePlanId === PLANS[x.productId].basePlan && x.autoRenewingPlan && Number.isFinite(Date.parse(x.expiryTime)));
   if(valid.length===1 && Date.parse(valid[0].expiryTime)<=now)throw new Fault(403,'subscription_inactive');
   const lines = valid.filter(x=>Date.parse(x.expiryTime)>now);
   if (lines.length !== 1) throw new Fault(403,'invalid_product_or_expiry');
   const line=lines[0];
-  return {active:true, accountId, tier:PLANS[line.productId].tier, limit:PLANS[line.productId].limit, productId:line.productId, expiresAt:line.expiryTime, startsAt: purchase.startTime ?? new Date(now - 86400000).toISOString(), basePlan:PLANS[line.productId].cycle, status:purchase.subscriptionState.replace('SUBSCRIPTION_STATE_','').replace('IN_GRACE_PERIOD','GRACE_PERIOD')};
+  return {active:true, accountId, tier:PLANS[line.productId].tier, limit:PLANS[line.productId].limit, productId:line.productId, expiresAt:line.expiryTime, startsAt: purchase.startTime ?? new Date(now - 86400000).toISOString(), basePlan:PLANS[line.productId].basePlan, status:purchase.subscriptionState.replace('SUBSCRIPTION_STATE_','').replace('IN_GRACE_PERIOD','GRACE_PERIOD')};
 }
 let jwksCache, oauthCache;
 async function identity(request, env, net) {

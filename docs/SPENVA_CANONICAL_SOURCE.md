@@ -1,6 +1,6 @@
 # Status dan keputusan canonical
 
-**Versi sumber: 0.3.7+22**
+**Versi sumber: 0.3.8+23**
 
 ## Sumber dan identitas
 
