@@ -14,7 +14,3 @@
 Harga ini konfigurasi katalog; harga transaksi mengikuti Google Play. Kuota Voice/Scan/AI bulanan terpisah, annual tetap refill bulanan. Teks/transaksi/learning/laporan dasar tanpa batas. Produk dan provider belum diaktifkan hanya karena katalog tersedia.
 
 Produk monthly/yearly, aturan ledger dan batas aktivasi: [SUBSCRIPTION](SUBSCRIPTION.md).
-
-### Base Plan Pro Bulanan (22 Desember 2026)
-
-Product ID `finchat_pro_monthly` tetap sama; Base Plan `monthly-auto` (auto-renewing) menggantikan `monthly` (prepaid, inactive). Lima produk lain tetap menggunakan `monthly` atau `yearly` sesuai periode. Harga dan kuota tetap. Deploy backend kandidat setelah CI lulus sebelum menguji AAB versi 23.
