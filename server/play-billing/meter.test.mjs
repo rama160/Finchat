@@ -49,8 +49,10 @@ test('invalid resource and duplicate pending operation cannot increase count',as
  const f=fixture();assert.equal((await f.run('reserve','unknown')).status,400);await f.run('reserve','voice',null,now,{operationId:'fixed_operation'});assert.equal((await f.run('reserve','voice',null,now,{operationId:'fixed_operation'})).status,409);assert.equal(f.values.get('meter').used.voice,1);
 });
 test('all monthly/yearly verified products preserve cancel/grace state until expiry',()=>{
- for(const [productId,offer] of Object.entries(PLANS))for(const status of ['ACTIVE','CANCELED','IN_GRACE_PERIOD']){
-  const p={startTime:base.startsAt,subscriptionState:'SUBSCRIPTION_STATE_'+status,externalAccountIdentifiers:{obfuscatedExternalAccountId:'u'},lineItems:[{productId,offerDetails:{basePlanId:offer.cycle},autoRenewingPlan:{},expiryTime:base.expiresAt}]};const ent=evaluatePurchase(p,'u',now);assert.equal(ent.basePlan,offer.cycle);assert.equal(ent.active,true);
+ const expectedBasePlans={finchat_plus_monthly:'monthly',finchat_plus_yearly:'yearly',finchat_pro_monthly:'monthly-auto',finchat_pro_yearly:'yearly',finchat_max_monthly:'monthly',finchat_max_yearly:'yearly'};
+ assert.deepEqual(Object.keys(PLANS).sort(),Object.keys(expectedBasePlans).sort());
+ for(const [productId,basePlanId] of Object.entries(expectedBasePlans))for(const status of ['ACTIVE','CANCELED','IN_GRACE_PERIOD']){
+  const p={startTime:base.startsAt,subscriptionState:'SUBSCRIPTION_STATE_'+status,externalAccountIdentifiers:{obfuscatedExternalAccountId:'u'},lineItems:[{productId,offerDetails:{basePlanId},autoRenewingPlan:{},expiryTime:base.expiresAt}]};const ent=evaluatePurchase(p,'u',now);assert.equal(ent.basePlan,basePlanId);assert.equal(ent.active,true);assert.equal(ent.status,status==='IN_GRACE_PERIOD'?'GRACE_PERIOD':status);
  }
 });
 test('Free-to-paid upgrade does not refill again at the old calendar boundary',async()=>{
