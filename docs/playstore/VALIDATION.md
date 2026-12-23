@@ -4,10 +4,32 @@
 
 Runtime, aset, dependency lock dan workflow diuji sebelum integrasi pada `570ef1a1c7597393e0e84786539f4fa12f84a350`, lalu seluruh workflow dijalankan ulang dan lulus dari **main** commit `678f08da89e9b39b170376032387d6c46a95dafc` (10 Oktober 2026). Commit final sesudahnya merapikan catatan bukti/audit serta memperluas daftar cleanup eksplisit BAT agar file usang dari overlay ZIP tidak masuk kembali; tidak mengganti runtime, dependensi atau workflow build. Daftar cleanup 28 path diperiksa statis, semuanya memang tidak ada pada source current; file lain tidak dihapus. Eksekusi BAT native Windows belum diuji. Integrasi ke sumber utama **main** melalui [PR #4](https://github.com/rama160/Finchat/pull/4). Gunakan main untuk ZIP/build harian. Hasil +19 dan branch lama bukan sertifikasi versi ini.
 
-## Kandidat 0.3.8+23 (22 Desember 2026)
+## Validasi 0.3.8+23 — 22–23 Desember 2026
 
-- Plus bulanan: pengujian 20 Desember berhasil untuk pembelian, kuota, renewal, pembatalan dan kembali Free. Pro prepaid ditolak dan di-refund; pengguna menonaktifkan base plan lama dan mengaktifkan monthly-auto.
-- Kandidat menyesuaikan pemetaan klien/server, tampilan status dan refresh. CI, deploy Worker, AAB baru serta pengujian transaksi Pro belum dinyatakan lulus.
+**Checklist utama Billing: 15/15 lulus berdasarkan hasil uji pemilik di Internal Testing. Checklist diskon akun: 11/11 lulus. Bukan sertifikasi publikasi Production atau seluruh skenario edge-case.**
+
+- Runtime source yang dibangun: `b1e6fec58d6650d51d1989d158c1dd5b1594d1e3`. CI lulus: [Flutter Test](https://github.com/rama160/Finchat/actions/runs/51024502196), [Build Android APK](https://github.com/rama160/Finchat/actions/runs/51024502135), [Prepare Play Store AAB](https://github.com/rama160/Finchat/actions/runs/51024502161), [paket artifact](https://github.com/rama160/Finchat/actions/runs/51024502161/artifacts/17533456171).
+- Worker billing deployment `a281cf08-948a-4816-b8e3-52d5c28b56c1`, version `62ee9889-1325-4a00-a164-9ff80f40d150` (100%, 22 Desember 2026). Personal AI tetap nonaktif. AAB 0.3.8+23 aktif pada Internal Testing. Tidak ada transaksi uang asli dalam uji diskon (kartu License Tester).
+- Enam produk (Plus, Pro, Max; bulanan dan tahunan): pembelian, renewal dan pembatalan dikonfirmasi berhasil oleh pemilik. Pro bulanan memakai monthly-auto (auto-renewing; monthly prepaid lama inactive). Max tahunan memakai yearly (auto-renewing; monthly lama inactive); setelah propagasi katalog berhasil diuji pada 23 Desember. Harga dan kuota katalog tidak diubah. Tampilan entitlement, refresh, restore dan logout/login telah diuji, termasuk kembali Free sesudah expiry. Hadiah Premium per email diuji pada akun terpisah.
+- Uji offer developer-determined `promo-50`, `finchat_plus_monthly`, base plan `monthly`, Indonesia, single payment 1 month, diskon 50%: 11 skenario utama berikut lulus atas konfirmasi pemilik/screenshot selama 23 Desember 2026.
+
+| Skenario diskon akun | Hasil |
+|---|---|
+| Offer aktif di Google Play | Lulus |
+| Grant kelayakan berdasarkan email melalui dashboard | Lulus |
+| Penawaran tampil untuk akun eligible | Lulus |
+| Harga fase pertama Rp7.500 (normal Rp15.000) | Lulus |
+| Pembelian melalui kartu uji | Lulus |
+| Aktivasi paket Plus setelah pembelian | Lulus |
+| Perpanjangan otomatis | Lulus |
+| Tagihan berikutnya Rp15.000 | Lulus |
+| Pembatalan mempertahankan Plus hingga expiry | Lulus |
+| Setelah expiry kembali Free | Lulus |
+| Akun lain tanpa grant: Free, Plus Rp15.000, offer tidak muncul, tombol beli normal aktif | Lulus |
+
+- Cleanup pengujian: cabut hanya grant diskon tester yang terkait promo-50 dan nonaktifkan hanya offer uji tersebut; belum dikonfirmasi dilakukan. Jangan menghapus base plan/produk normal atau grant hadiah lain. Riwayat grant/order tidak perlu dihapus.
+- Batas bukti: status di atas adalah acceptance yang dilaporkan pemilik, bukan inspeksi independen seluruh order Publisher API. Tidak mencakup setiap kombinasi grace/hold/refund/pending, reinstall/device switch, kuota paralel, keamanan adversarial atau seluruh plugin HP. Tidak mengesahkan AI berbayar, keamanan reviewer, merchant payout, persetujuan rilis atau publikasi. Rekening pencairan ditunda; keamanan reviewer dan final release audit tetap terbuka. Kode promo kampanye untuk versi berikutnya tercatat di SUBSCRIPTION, belum diimplementasikan.
+- Dokumentasi hasil ini tidak mengubah runtime, versi, backend, signing, AAB atau Play Console. Bukti historis di bawah tidak mengesahkan runtime baru.
 
 ## Validasi versi 0.3.7+22 (18 Desember 2026)
 
