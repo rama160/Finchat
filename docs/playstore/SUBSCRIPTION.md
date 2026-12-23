@@ -37,3 +37,34 @@ Admin membuka `/admin/promotions` pada Worker billing dengan ADMIN_TOKEN. Grant 
 ### Base Plan Pro Bulanan (22 Desember 2026)
 
 Product ID `finchat_pro_monthly` tetap sama; Base Plan `monthly-auto` (auto-renewing) menggantikan `monthly` (prepaid, inactive). Lima produk lain tetap menggunakan `monthly` atau `yearly` sesuai periode. Harga dan kuota tetap. Deploy backend kandidat setelah CI lulus sebelum menguji AAB versi 23.
+
+## Roadmap pembaruan berikutnya — kode promo (direncanakan 23 Desember 2026)
+
+**Status: backlog, belum diimplementasikan.** Dicatat atas permintaan pemilik. Versi aktif tetap 0.3.8+23; kandidat berikutnya 0.3.9+24 hanya setelah pekerjaan implementasi disetujui dan dilakukan. Ini bukan bagian dari AAB saat ini dan bukan izin untuk mempublikasikan Production.
+
+### Tujuan dan pengalaman pengguna
+
+- Pengguna Google terverifikasi dapat mengetik kode kampanye (contoh `1212`) pada halaman Paket Spenva dan menekan Gunakan. Backend mengembalikan kelayakan dan daftar produk/offer yang cocok; tampilkan harga fase dari Play, harga normal/perpanjangan, durasi diskon dan tombol pembelian yang sesuai. Misalnya diskon 50% satu periode pertama pada Plus Bulanan: Rp7.500, lalu Rp15.000/bulan jika harga Play memang demikian. Tampilkan pesan jelas untuk kode salah, tidak aktif, kedaluwarsa, kuota kampanye habis, akun tidak eligible atau offer belum tersedia. Jangan membuka premium hanya karena kode berhasil diklaim.
+- Pertahankan hadiah premium per email, penawaran diskon per email, katalog enam produk, kuota, harga normal, login, ledger, data lokal, backup, restore, signing dan application ID. Langganan berbayar aktif tetap dihormati; jangan menumpuk promo atau memulai langganan paralel. Tetapkan dan tampilkan aturan prioritas bila grant email dan kode kampanye sama-sama eligible sebelum implementasi.
+- Seluruh checkout produk digital melalui Google Play Billing. Kode Spenva adalah alias kampanye untuk offer developer-determined di Google Play, bukan Google Play redemption code, bukan alat pembayaran dan bukan diskon nominal yang dapat ditentukan client. Tidak ada QRIS, checkout eksternal atau pemotongan harga oleh Worker.
+
+### Pengelolaan admin
+
+Tambahkan menu Kode Promo pada dashboard /admin/promotions dengan nama kampanye, kode yang dinormalisasi dan unik, status aktif/nonaktif, tanggal/jam mulai dan akhir (zona waktu jelas, simpan UTC), paket yang berlaku (satu atau beberapa dari enam Product ID), mapping Base Plan ID/Offer ID per produk, label persentase diskon, durasi fase, batas total penukaran (misalnya 100) dan batas per akun (misalnya 1), serta edit/nonaktifkan dan laporan penukaran. Bedakan batas klaim dari jumlah pembelian yang telah terverifikasi. Contoh kampanye: 1212, NEWYEAR, WELCOME; angka diskon hanyalah deskripsi, wajib cocok dengan fase harga Play. Kode berikutnya dibuat dari dashboard tanpa AAB baru selama implementasi mendukung konfigurasi tersebut dan offer yang diperlukan telah dibuat/diaktifkan di Play Console. Jangan menghapus promo berbasis email atau mengganggu hadiah yang sudah diberikan.
+
+### Rancangan backend dan keamanan
+
+- Perluas Worker billing dan penyimpanan yang sesuai dengan batas atomisitas Durable Object; autentikasi admin dengan ADMIN_TOKEN, pengguna dengan Google ID token terverifikasi dan hash subject. Kode dan product/offer mapping diperiksa server; tidak mempercayai email, harga, tier atau counter dari client. Cegah brute-force dengan rate limit, pembocoran token/kredensial, replay dan penukaran paralel melebihi batas. Definisikan penyimpanan dan retensi minimal yang selaras dengan penghapusan akun serta privacy/data safety.
+- Reservasi kelayakan atomik, idempotent, punya masa kedaluwarsa; cek ulang eligibility sebelum checkout. Konsumsi kuota pembelian pada verifikasi transaksi sukses yang benar (product/base plan/offer/account, token unik); tentukan penanganan pending, gagal, batal, timeout, refund, renewal dan rekonsiliasi agar tidak menghitung ganda. Batas kampanye yang ditetapkan aplikasi berlaku untuk alur resmi Spenva; jangan mengklaim developer-determined offer tidak dapat disalahgunakan oleh client yang dimodifikasi. Google Play tetap otoritas harga dan subscription entitlement.
+- Mapping resmi tetap: finchat_pro_monthly -> monthly-auto; produk bulanan lain -> monthly; semua tahunan -> yearly. Jangan menghidupkan kembali plan prepaid lama atau plan monthly lama Max Tahunan. Tidak ada pengaktifan AI berbayar atau infrastruktur berbayar tanpa izin.
+
+### Acceptance dan urutan pekerjaan
+
+1. Finalisasi spesifikasi dan UI preview, aturan prioritas promo, batas klaim/pembelian dan kebijakan kegagalan. Buat offer Google Play yang relevan hanya setelah izin; harga dan fase diambil dari Play ProductDetails.
+2. Implementasi Flutter, Worker, dashboard, tes keamanan/atomisitas/idempotensi, tes kode valid/salah/kedaluwarsa/nonaktif/limit/akun berbeda, pencocokan offer token, harga fase pertama dan renewal, cancel/refund/pending, serta tidak adanya akses gratis tanpa transaksi terverifikasi.
+3. Uji regresi keenam langganan, grant/revoke hadiah dan diskon per email, restore, logout/login, kuota dan data lokal. Update dokumentasi sesuai implementasi (termasuk privasi jika diperlukan), versi pubspec dan generated metadata melalui generator, CI Flutter/backend/Play profile, signed AAB/16 KB. Tetap main tanpa branch baru atau force-push.
+4. Deploy Worker dengan binding/secret/DO yang ada tetap utuh setelah CI lulus, upload AAB baru ke Internal Testing dan uji transaksi kartu License Tester, tanpa uang asli. Uji pengguna eligible/non-eligible, fase diskon, renewal normal, pembatalan/expiry dan pemulihan. Jangan klaim Production siap dari CI saja.
+
+### Baseline pengujian saat rencana dicatat
+
+Pemilik mengonfirmasi pada 23 Desember 2026 bahwa Max Tahunan sudah dapat dibeli, diperpanjang dan dibatalkan setelah perbaikan konfigurasi Google Play; seluruh enam produk telah lulus siklus langganan di Internal Testing. Hadiah premium berdasarkan email dan pemulihan langganan juga telah diuji. Worker versi 23 sudah aktif untuk pengujian, bukan bukti publikasi Production. Pengujian live penawaran diskon berbasis email masih terbuka; tetap bisa dilanjutkan di 0.3.8+23 tanpa menunggu fitur kode promo. Keamanan akun reviewer dan gate publikasi tetap pekerjaan terpisah; rekening pencairan ditunda. Rencana kode promo tidak mengubah hasil pengujian atau konfigurasi saat ini.
