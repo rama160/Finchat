@@ -4,7 +4,7 @@
 
 Katalog, harga, produk dan kuota hanya berasal dari [subscription_plans.json](../../assets/config/subscription_plans.json). [PLANS](PLANS.md) adalah tabel generated; bukan salinan angka manual. Nama publik Free/Plus/Pro/Max; enum internal basic/unlimited tetap kompatibel. Google Play ProductDetails menentukan harga yang benar-benar dibayar pengguna.
 
-Katalog tampil, tetapi pembelian/server belum live. Digital subscriptions hanya Google Play Billing; tidak ada QRIS/GoPay/external checkout. Enam produk bulanan/tahunan ada di JSON; perubahan paket ditawarkan setelah paket sebelumnya berakhir, tanpa klaim prorata. Annual mengisi kuota bulanan, bukan seluruh jatah setahun sekaligus.
+Katalog, pembelian dan server telah diuji pada Internal Testing versi 0.3.8+23 (22–23 Desember 2026); publikasi Production belum dilakukan. Digital subscriptions hanya Google Play Billing; tidak ada QRIS/GoPay/external checkout. Enam produk bulanan/tahunan ada di JSON; perubahan paket ditawarkan setelah paket sebelumnya berakhir, tanpa klaim prorata. Annual mengisi kuota bulanan, bukan seluruh jatah setahun sekaligus.
 
 ## Entitlement dan operasi
 
@@ -28,7 +28,7 @@ Feedback tersimpan30 hari, dengan Q/A hanya jika checkbox dipilih. Ledger pseudo
 
 ## Aktivasi
 
-Server sumber tersedia di server/play-billing, belum di-deploy. Perlu DO/KV, Google OAuth audience, Publisher service account/API, product/base plans, endpoint dan acceptance Play license billing. Tidak ada RTDN; entitlement diverifikasi on-demand. Uji pending/ack, renew/cancel/grace/expiry/refund, account mismatch, restore/device switch, quota paralel, refund failure, retention/deletion dan plugin HP. [LAUNCH](LAUNCH.md) memuat gate publikasi; [VALIDATION](VALIDATION.md) memuat hasil CI nyata.
+Server sumber di server/play-billing sudah di-deploy untuk pengujian versi 0.3.8+23; DO/KV, Google OAuth audience, Publisher service account/API, product/base plans dan endpoint telah digunakan dalam acceptance utama Play license billing. Tidak ada RTDN; entitlement diverifikasi on-demand. Uji pending/ack, renew/cancel/grace/expiry/refund, account mismatch, restore/device switch, quota paralel, refund failure, retention/deletion dan plugin HP. [LAUNCH](LAUNCH.md) memuat gate publikasi; [VALIDATION](VALIDATION.md) memuat hasil CI nyata.
 
 ## Hadiah dan diskon akun (Production)
 
@@ -36,7 +36,7 @@ Admin membuka `/admin/promotions` pada Worker billing dengan ADMIN_TOKEN. Grant 
 
 ### Base Plan Pro Bulanan (22 Desember 2026)
 
-Product ID `finchat_pro_monthly` tetap sama; Base Plan `monthly-auto` (auto-renewing) menggantikan `monthly` (prepaid, inactive). Lima produk lain tetap menggunakan `monthly` atau `yearly` sesuai periode. Harga dan kuota tetap. Deploy backend kandidat setelah CI lulus sebelum menguji AAB versi 23.
+Product ID `finchat_pro_monthly` tetap sama; Base Plan `monthly-auto` (auto-renewing) menggantikan `monthly` (prepaid, inactive). Lima produk lain tetap menggunakan `monthly` atau `yearly` sesuai periode. Harga dan kuota tetap. Backend kandidat telah di-deploy setelah CI lulus. Max tahunan juga sudah memakai yearly auto-renewing, dengan monthly lama inactive. Seluruh enam produk lulus pengujian siklus utama.
 
 ## Roadmap pembaruan berikutnya — kode promo (direncanakan 23 Desember 2026)
 
@@ -67,4 +67,4 @@ Tambahkan menu Kode Promo pada dashboard /admin/promotions dengan nama kampanye,
 
 ### Baseline pengujian saat rencana dicatat
 
-Pemilik mengonfirmasi pada 23 Desember 2026 bahwa Max Tahunan sudah dapat dibeli, diperpanjang dan dibatalkan setelah perbaikan konfigurasi Google Play; seluruh enam produk telah lulus siklus langganan di Internal Testing. Hadiah premium berdasarkan email dan pemulihan langganan juga telah diuji. Worker versi 23 sudah aktif untuk pengujian, bukan bukti publikasi Production. Pengujian live penawaran diskon berbasis email masih terbuka; tetap bisa dilanjutkan di 0.3.8+23 tanpa menunggu fitur kode promo. Keamanan akun reviewer dan gate publikasi tetap pekerjaan terpisah; rekening pencairan ditunda. Rencana kode promo tidak mengubah hasil pengujian atau konfigurasi saat ini.
+Pemilik mengonfirmasi pada 23 Desember 2026 bahwa Max Tahunan sudah dapat dibeli, diperpanjang dan dibatalkan setelah perbaikan konfigurasi Google Play; seluruh enam produk telah lulus siklus langganan di Internal Testing. Hadiah premium berdasarkan email dan pemulihan langganan juga telah diuji. Worker yang mendukung AAB versi 23 sudah aktif untuk pengujian, bukan bukti publikasi Production. Pada 23 Desember 2026 seluruh 11 skenario utama diskon berbasis email kemudian lulus pada 0.3.8+23: promo-50 Plus Bulanan Rp7.500 periode pertama, Rp15.000 renewal, aktivasi, cancel/expiry dan isolasi akun. Lihat VALIDATION untuk bukti dan batas hasil. Cleanup grant/offer uji belum dikonfirmasi. Kode promo kampanye tetap backlog. Keamanan akun reviewer dan gate publikasi tetap pekerjaan terpisah; rekening pencairan ditunda. Rencana kode promo tidak mengubah hasil pengujian atau konfigurasi saat ini.
