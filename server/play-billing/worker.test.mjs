@@ -315,3 +315,39 @@ test('admin dashboard gates private controls and has explicit login, cancel and 
  const js=html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1];
  assert.doesNotThrow(()=>new Function(js));
 });
+
+test('free model fallback is ordered, bounded, strips thought parts, and cools down failed models',async()=>{
+ const {freeEducation}=await import('./worker.mjs');
+ const options={GEMINI_API_KEY:'free-test',PAID_AI_CONFIRMED:'false',UNPAID_EDUCATION_ENABLED:'true'},cooldowns=new Map(),calls=[];
+ const net=async(url,opts)=>{calls.push({url,opts});if(url.endsWith(':countTokens'))return Response.json({totalTokens:100});if(url.includes('gemma-4-26b'))return new Response(null,{status:429});if(url.includes('gemma-4-31b'))return new Response(null,{status:503});return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{thought:true,text:'hidden'},{text:'Edukasi umum'}]}}]});};
+ const answer=await freeEducation('fixed general topic',options,net,cooldowns);
+ assert.deepEqual(answer,{text:'Edukasi umum',model:'gemini-3.1-flash-lite'});
+ assert.equal(calls.filter(c=>c.url.endsWith(':generateContent')).length,3);
+ assert.equal(JSON.parse(calls.at(-1).opts.body).generationConfig.maxOutputTokens,768);
+ assert.equal(JSON.parse(calls.at(-1).opts.body).generationConfig.thinkingConfig.thinkingLevel,'MINIMAL');
+ calls.length=0;await freeEducation('fixed general topic',options,net,cooldowns);
+ assert.ok(calls.every(c=>!c.url.includes('gemma-4-')));
+});
+test('free model fallback stops on safety/credential rejection or oversized input',async()=>{
+ const {freeEducation}=await import('./worker.mjs');
+ const options={GEMINI_API_KEY:'free-test',PAID_AI_CONFIRMED:'false',UNPAID_EDUCATION_ENABLED:'true'};
+ let calls=0;
+ await assert.rejects(freeEducation('general',options,async url=>{calls++;return url.endsWith(':countTokens')?Response.json({totalTokens:20}):Response.json({promptFeedback:{blockReason:'SAFETY'}})},new Map()),{message:'ai_safety_blocked'});
+ assert.equal(calls,2);calls=0;
+ await assert.rejects(freeEducation('general',options,async()=>{calls++;return new Response(null,{status:401})},new Map()),{message:'ai_credentials_unavailable'});
+ assert.equal(calls,1);calls=0;
+ await assert.rejects(freeEducation('general',options,async()=>{calls++;return Response.json({totalTokens:5000})},new Map()),{status:413});
+ assert.equal(calls,1);
+});
+test('fixed-topic fallback charges one credit only, all-model failure refunds and private data never leaves',async()=>{
+ const q=fakeQuota(),calls=[],options={...env,QUOTA:q.binding,GEMINI_API_KEY:'free',PAID_AI_CONFIRMED:'false',UNPAID_EDUCATION_ENABLED:'true'};
+ const net=network(undefined,calls);
+ const fallback=async(url,opts)=>url.includes('gemma-4-26b')&&url.endsWith(':generateContent')?new Response(null,{status:429}):net(url,opts);
+ const first=await handle(await freeRequest('/v1/ai/chat',{topic:'emergency',prompt:'private salary 123456789'}),options,fallback);
+ assert.equal(first.status,200);assert.equal((await first.json()).model,'gemma-4-31b-it');
+ assert.equal(q.values.get('meter').used.ai,1);
+ assert.ok(calls.filter(c=>c.url.includes('generativelanguage')).every(c=>!c.options.body.includes('private salary')));
+ const fail=async(url,opts)=>url.includes('generativelanguage')?new Response(null,{status:503}):net(url,opts);
+ assert.equal((await handle(await freeRequest('/v1/ai/chat',{topic:'budget'}),options,fail)).status,503);
+ assert.equal(q.values.get('meter').used.ai,1);
+});

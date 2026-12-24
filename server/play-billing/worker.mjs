@@ -164,6 +164,59 @@ async function gemini(prompt,env,net) {
   const data=await answer.json(); const text=data.candidates?.[0]?.content?.parts?.map(x=>x.text ?? '').join('').trim();
   if(!text) throw new Fault(503,'ai_no_answer'); return text;
 }
+
+/* Only the fixed-topic, unpaid education route may use these models.
+ * Project billing must remain Free Tier; do not add paid endpoints or tools.
+ * Cooldowns are opportunistic, per Worker isolate; upstream quotas remain authoritative.
+ */
+const FREE_EDUCATION_MODELS = Object.freeze([
+  ['gemma-4-26b-a4b-it',{thinkingLevel:'MINIMAL'}],
+  ['gemma-4-31b-it',{thinkingLevel:'MINIMAL'}],
+  ['gemini-3.1-flash-lite',{thinkingLevel:'MINIMAL'}],
+  ['gemini-2.5-flash-lite',{thinkingBudget:0}],
+  ['gemini-3-flash-preview',{thinkingLevel:'MINIMAL'}],
+]);
+const educationCooldowns = new Map();
+const educationBlockReasons = new Set(['SAFETY','RECITATION','BLOCKLIST','PROHIBITED_CONTENT','SPII','MODEL_ARMOR','IMAGE_SAFETY','IMAGE_PROHIBITED_CONTENT','IMAGE_RECITATION']);
+export async function freeEducation(prompt,env,net,cooldowns=educationCooldowns) {
+  // Bound the entire fallback sequence below the existing 45s capacity lease
+  // and the installed client's 65s timeout. Never accept arbitrary model names.
+  if(!env.GEMINI_API_KEY || env.PAID_AI_CONFIRMED==='true' || env.UNPAID_EDUCATION_ENABLED!=='true')throw new Fault(503,'ai_unavailable');
+  if(typeof prompt!=='string' || enc.encode(prompt).length>2048)throw new Fault(413,'input_token_limit');
+  const deadline=Date.now()+38000;
+  const headers={'Content-Type':'application/json','x-goog-api-key':env.GEMINI_API_KEY};
+  const contents=[{role:'user',parts:[{text:prompt}]}];
+  for(const [model,thinkingConfig] of FREE_EDUCATION_MODELS) {
+    if((cooldowns.get(model)??0)>Date.now())continue;
+    const remaining=deadline-Date.now();
+    if(remaining<500)break;
+    const signal=AbortSignal.timeout(Math.min(7500,remaining));
+    const base='https://generativelanguage.googleapis.com/v1beta/models/'+model;
+    let upstreamStatus=0;
+    try {
+      const count=await net(base+':countTokens',{method:'POST',headers,signal,body:JSON.stringify({contents})});
+      if(!count.ok){upstreamStatus=count.status;throw new Fault(503,count.status===401?'ai_credentials_unavailable':'ai_model_unavailable');}
+      const tokens=(await count.json()).totalTokens;
+      if(!Number.isFinite(tokens)||tokens<1)throw new Fault(503,'invalid_token_count');
+      if(tokens>4096)throw new Fault(413,'input_token_limit');
+      const answer=await net(base+':generateContent',{method:'POST',headers,signal,body:JSON.stringify({contents,generationConfig:{temperature:0.1,maxOutputTokens:768,thinkingConfig}})});
+      if(!answer.ok){upstreamStatus=answer.status;throw new Fault(503,answer.status===401?'ai_credentials_unavailable':'ai_model_unavailable');}
+      const data=await answer.json();
+      const candidate=data.candidates?.[0];
+      if((data.promptFeedback?.blockReason && data.promptFeedback.blockReason!=='BLOCK_REASON_UNSPECIFIED')||educationBlockReasons.has(candidate?.finishReason))throw new Fault(503,'ai_safety_blocked');
+      const text=candidate?.content?.parts?.filter(part=>part.thought!==true&&typeof part.text==='string').map(part=>part.text).join('').trim();
+      if(!text||text.length>20000)throw new Fault(503,'ai_no_answer');
+      cooldowns.delete(model);
+      return {text,model};
+    } catch(error) {
+      // Never retry a safety refusal, oversized input or rejected credentials.
+      if(error instanceof Fault && (error.status===413||['ai_safety_blocked','ai_credentials_unavailable'].includes(error.message)))throw error;
+      cooldowns.set(model,Date.now()+(upstreamStatus===429?60000:upstreamStatus===404?120000:30000));
+    }
+  }
+  throw new Fault(503,'ai_unavailable');
+}
+
 export async function handle(request,env,net=fetch) {
   try {
     const path=new URL(request.url).pathname;
@@ -253,7 +306,7 @@ export async function handle(request,env,net=fetch) {
         const capacity=await objectCall(env,'global-ai-capacity',{action:'capacity',operationId:token,priority});
         if(!capacity.ok)throw new Fault(429,'ai_busy');
         try {const level=catalog.find(p=>p.tier===entitlement?.tier)?.aiLevel==='advanced' ? "Berikan analisis terstruktur, alasan dan langkah praktis berdasarkan data yang tersedia. Jangan mengarang." : "Berikan jawaban ringkas dan praktis. Jangan mengarang.";
-          const text=await gemini(level+"\n"+prompt,env,net);await quota(env,account,entitlement,token,'settle');return json({text});}
+          const answer=paid?{text:await gemini(level+"\n"+prompt,env,net)}:await freeEducation(level+"\n"+prompt,env,net);await quota(env,account,entitlement,token,'settle');return json(answer);}
         finally {await objectCall(env,'global-ai-capacity',{action:'capacity',operationId:token,release:true});}
       }
       catch(error) {
