@@ -351,3 +351,28 @@ test('fixed-topic fallback charges one credit only, all-model failure refunds an
  assert.equal((await handle(await freeRequest('/v1/ai/chat',{topic:'budget'}),options,fail)).status,503);
  assert.equal(q.values.get('meter').used.ai,1);
 });
+
+test('education answers are plain text, preserve paragraphs and remove raw Markdown',async()=>{
+ const {formatEducationText}=await import('./worker.mjs');
+ const input='**Dana darurat** adalah tabungan.\n\n**Poin utama:**\n* **Tujuan:** Membayar kebutuhan mendesak.\n* Dana harus **likuid**.';
+ assert.equal(formatEducationText(input),'Dana darurat adalah tabungan.\n\nPoin utama:\n• Tujuan: Membayar kebutuhan mendesak.\n• Dana harus likuid.');
+ assert.equal(formatEducationText('## Penjelasan\n\n\n- **Contoh:** Rp 500.000\n- _Simpan terpisah_.'),'Penjelasan\n\n• Contoh: Rp 500.000\n• Simpan terpisah.');
+ assert.equal(formatEducationText('Anggaran membantu mengatur uang.\n\nMisalnya, sisihkan Rp 100.000 setiap bulan.'),'Anggaran membantu mengatur uang.\n\nMisalnya, sisihkan Rp 100.000 setiap bulan.');
+ assert.equal(formatEducationText('**'),'');
+ assert.equal(formatEducationText('1. Siapkan dana.\n2. Gunakan jika perlu.'),'1. Siapkan dana.\n2. Gunakan jika perlu.');
+});
+test('free education prompt requests natural plain Indonesian and output formatting is applied before response',async()=>{
+ const q=fakeQuota(),calls=[],options={...env,QUOTA:q.binding,GEMINI_API_KEY:'free',PAID_AI_CONFIRMED:'false',UNPAID_EDUCATION_ENABLED:'true'};
+ const net=network(undefined,calls);
+ const decorated=async(url,opts)=>{
+   if(url.endsWith(':generateContent')){calls.push({url,options:opts});return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'**Dana darurat** adalah tabungan.\n\n* **Contoh:** Rp 500.000'}]}}]});}
+   return net(url,opts);
+ };
+ const result=await handle(await freeRequest('/v1/ai/chat',{topic:'emergency'}),options,decorated);
+ assert.equal(result.status,200);assert.equal((await result.json()).text,'Dana darurat adalah tabungan.\n\n• Contoh: Rp 500.000');
+ const payload=JSON.parse(calls.find(c=>c.url.endsWith(':generateContent')).options.body);
+ assert.match(payload.contents[0].parts[0].text,/bahasa Indonesia sehari-hari/);
+ assert.match(payload.contents[0].parts[0].text,/Keluarkan teks biasa saja/);
+ assert.match(payload.contents[0].parts[0].text,/konsep dana darurat/);
+ assert.equal(q.values.get('meter').used.ai,1);
+});

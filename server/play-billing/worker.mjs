@@ -178,6 +178,23 @@ const FREE_EDUCATION_MODELS = Object.freeze([
 ]);
 const educationCooldowns = new Map();
 const educationBlockReasons = new Set(['SAFETY','RECITATION','BLOCKLIST','PROHIBITED_CONTENT','SPII','MODEL_ARMOR','IMAGE_SAFETY','IMAGE_PROHIBITED_CONTENT','IMAGE_RECITATION']);
+// The installed Android client displays plain SelectableText, not Markdown.
+export function formatEducationText(value) {
+  return value.replace(/\r\n?/g,'\n')
+    .replace(/^\s{0,3}#{1,6}[ \t]+/gm,'')
+    .replace(/^[ \t]*[-*_]{3,}[ \t]*$/gm,'')
+    .replace(/^[ \t]*[-*+][ \t]+/gm,'• ')
+    .replace(/^[ \t]*>[ \t]?/gm,'')
+    .replace(/\[([^\]\n]+)\]\(https?:\/\/[^)\n]+\)/g,'$1')
+    .replace(/\*\*([^*\n]+)\*\*|__([^_\n]+)__/g,(_,a,b)=>a??b)
+    .replace(/\*([^*\n]+)\*|_([^_\n]+)_/g,(_,a,b)=>a??b)
+    .replace(/`([^`\n]+)`/g,'$1')
+    .replace(/\*{2,}|_{2,}/g,'')
+    .replace(/[ \t]+$/gm,'')
+    .replace(/\n{3,}/g,'\n\n')
+    .trim();
+}
+
 export async function freeEducation(prompt,env,net,cooldowns=educationCooldowns) {
   // Bound the entire fallback sequence below the existing 45s capacity lease
   // and the installed client's 65s timeout. Never accept arbitrary model names.
@@ -204,7 +221,9 @@ export async function freeEducation(prompt,env,net,cooldowns=educationCooldowns)
       const data=await answer.json();
       const candidate=data.candidates?.[0];
       if((data.promptFeedback?.blockReason && data.promptFeedback.blockReason!=='BLOCK_REASON_UNSPECIFIED')||educationBlockReasons.has(candidate?.finishReason))throw new Fault(503,'ai_safety_blocked');
-      const text=candidate?.content?.parts?.filter(part=>part.thought!==true&&typeof part.text==='string').map(part=>part.text).join('').trim();
+      const rawText=candidate?.content?.parts?.filter(part=>part.thought!==true&&typeof part.text==='string').map(part=>part.text).join('').trim();
+      if(!rawText||rawText.length>20000)throw new Fault(503,'ai_no_answer');
+      const text=formatEducationText(rawText);
       if(!text||text.length>20000)throw new Fault(503,'ai_no_answer');
       cooldowns.delete(model);
       return {text,model};
@@ -306,7 +325,7 @@ export async function handle(request,env,net=fetch) {
         const capacity=await objectCall(env,'global-ai-capacity',{action:'capacity',operationId:token,priority});
         if(!capacity.ok)throw new Fault(429,'ai_busy');
         try {const level=catalog.find(p=>p.tier===entitlement?.tier)?.aiLevel==='advanced' ? "Berikan analisis terstruktur, alasan dan langkah praktis berdasarkan data yang tersedia. Jangan mengarang." : "Berikan jawaban ringkas dan praktis. Jangan mengarang.";
-          const answer=paid?{text:await gemini(level+"\n"+prompt,env,net)}:await freeEducation(level+"\n"+prompt,env,net);await quota(env,account,entitlement,token,'settle');return json(answer);}
+          const answer=paid?{text:await gemini(level+"\n"+prompt,env,net)}:await freeEducation("Jelaskan dalam bahasa Indonesia sehari-hari, hangat dan profesional seperti teman yang paham keuangan. Langsung jawab inti pertanyaan, gunakan kalimat sederhana dan kata yang mudah dipahami. Buat 2 atau 3 paragraf pendek, sekitar 60–100 kata, dipisahkan baris kosong. Bila membantu, sertakan satu contoh praktis sederhana yang jelas bersifat ilustrasi, bukan data pengguna. Hindari bahasa buku teks, jargon, pengulangan, sapaan berlebihan, judul, daftar panjang, tabel, emoji, dan format Markdown (termasuk tanda bintang). Keluarkan teks biasa saja. Jangan mengarang data atau menjanjikan hasil investasi."+"\n"+prompt,env,net);await quota(env,account,entitlement,token,'settle');return json(answer);}
         finally {await objectCall(env,'global-ai-capacity',{action:'capacity',operationId:token,release:true});}
       }
       catch(error) {
